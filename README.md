@@ -1,94 +1,35 @@
 # Expressive Profile
 
-Generator of GitHub profile READMEs in the Material 3 Expressive style. The profile is set up on the site and installed into the profile repository. A GitHub Action then refreshes the stats every hour.
+GitHub profile README generator in the dark Neo-Ukiyo **Sala** style from [Melomaniac](https://github.com/Brimx/Melomaniac). A GitHub Action refreshes the profile's repository and activity data.
 
-<p align="center">
-  <a href="https://metawka.github.io/expressive-profile/"><b>Open the generator</b></a>
-  &nbsp;·&nbsp;
-  <a href="https://github.com/metawka">Live example</a>
-  &nbsp;·&nbsp;
-  <a href="https://github.com/marketplace/actions/expressive-profile">GitHub Marketplace</a>
-</p>
-
-<p align="center"><a href="https://github.com/metawka/expressive-profile/stargazers"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/star-badge-dark.svg"><img src="docs/star-badge-light.svg" width="640" alt="Star Expressive Profile on GitHub"></picture></a></p>
-
-<div align="center">
-
-<a href="https://github.com/metawka"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/metawka/metawka/main/assets/hero-dark.svg"><img src="https://raw.githubusercontent.com/metawka/metawka/main/assets/hero-light.svg" width="100%" alt="Profile header"></picture></a>
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/metawka/metawka/main/assets/stats-dark.svg"><img src="https://raw.githubusercontent.com/metawka/metawka/main/assets/stats-light.svg" width="100%" alt="GitHub activity"></picture>
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/metawka/metawka/main/assets/streak-dark.svg"><img src="https://raw.githubusercontent.com/metawka/metawka/main/assets/streak-light.svg" width="100%" alt="Streak"></picture>
-
-<sub>Live cards from <a href="https://github.com/metawka">github.com/metawka</a>, refreshed hourly by the Action. The look follows the GitHub light or dark theme.</sub>
-
-</div>
+Forked from [metawka/expressive-profile](https://github.com/metawka/expressive-profile).
 
 ## Features
 
 - Blocks: header, socials, about, tech stack, project cards, activity, streak, divider, link buttons.
 - Live preview with editing by click, drag to reorder, hiding blocks.
-- Material 3 color palette built from one color, a custom color or an image. Five palette styles, light and dark themes.
-- Eight Material 3 shapes for the avatar, project cards and social icons.
-- Typing animation for the subtitle and animations in every card. Animations can be turned off.
+- Sala-only SVG assets, with a vinyl avatar, hanko seals, paper accents and seigaiha. Fonts are embedded in the SVGs.
+- One optional full-width featured project, followed by a two-column grid.
+- Animations respect `motion: false` and the reader's reduced-motion preference.
 - Icon search across Material Symbols and Simple Icons.
 - Templates, a shareable link to a setup and a "make one like this" page for any profile built with the generator.
 - English and Russian interface.
 
-## Screenshots
-
-<table>
-  <tr>
-    <td colspan="2"><img src="docs/editor.png" alt="Editor with the header settings open"></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center">Editor: live preview, editing by click, drag to reorder</td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/style.png" alt="Style settings"></td>
-    <td width="50%"><img src="docs/projects.png" alt="Project cards"></td>
-  </tr>
-  <tr>
-    <td align="center">Templates, main color and palette styles</td>
-    <td align="center">Project cards from pinned or chosen repositories</td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/activity.png" alt="Activity and streak"></td>
-    <td width="50%"><img src="docs/setup.png" alt="Profile setup"></td>
-  </tr>
-  <tr>
-    <td align="center">Activity, streak and link buttons</td>
-    <td align="center">Install to GitHub or download an archive</td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="docs/remix.png" alt="Make one like this page"></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center">The "Made with Expressive Profile" link under a profile opens a page with its setup</td>
-  </tr>
-</table>
-
 ## Usage
 
-1. Open the [generator](https://metawka.github.io/expressive-profile/) and enter a GitHub username.
+1. Start the fork's editor with `npm run dev` and enter a GitHub username.
 2. Set up the blocks and press **Download**.
 3. **Install to GitHub** signs in with a GitHub code, creates the profile repository and uploads the files.
-
-https://github.com/user-attachments/assets/ad14524b-1529-4637-8612-7cb41c5eee35
 
 Manual setup: **Download archive** gives a ZIP for a public repository named exactly like the username. All files from it are uploaded to that repository, including the `.github` and `.profile` folders.
 
 Signing in uses the GitHub device flow with the `public_repo` and `workflow` scopes. The token stays in the browser tab and is used only for this upload. The sign-in proxy is open source, see [`proxy/`](proxy). If the repository already has a README, the generator asks before replacing it.
 
-The first workflow run replaces the preview data with exact stats and pinned repositories. Then the profile updates every hour and commits only when the data changes, plus once a day for the calendar.
+The first workflow run replaces the preview data with live GitHub data. Scheduled runs commit only when the generated files or data change.
 
 To change the profile later, edit `profile.json` in the repository or set it up again on the site and upload the new `profile.json`.
 
-## Made with Expressive Profile
-
-- [metawka](https://github.com/metawka)
-
-Profiles built with the generator can be added to this list with a pull request.
+Set `"scheme": "sala"` in `profile.json`. Under `projects`, select `"source": "manual"` and list the repository names in `repos`, or use `"source": "pinned"`. Set `projects.featured` to a repository name from that selection (for example, `"Melomaniac"`) to move it to the first, full-width row. Older profiles also render in Sala.
 
 ## Action
 
@@ -114,7 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: metawka/expressive-profile@v1
+      - uses: Brimx/expressive-profile@melomaniac
         with:
           token: ${{ secrets.PROFILE_TOKEN || github.token }}
 ```
@@ -140,6 +81,14 @@ npm run dev
 ```
 
 `npm run build` builds the site into `dist` and the Action renderer into `action/render.mjs`.
+
+To render locally, run the bundled renderer from the directory containing `profile.json`:
+
+```bash
+GITHUB_TOKEN="$(gh auth token)" node /path/to/expressive-profile/action/render.mjs
+```
+
+The Stack Sans and IBM Plex Mono WOFF2 subsets in [`fonts/`](fonts) cover Latin text, accents and common punctuation. The Plex-derived subset is named **Profile Mono** to respect its reserved font name. Both upstream SIL Open Font Licenses are included.
 
 The `proxy` folder contains the sign-in proxy deployed on Vercel. It forwards two device flow requests to GitHub and stores nothing.
 

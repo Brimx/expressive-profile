@@ -1,38 +1,52 @@
-import {
-  argbFromHex,
-  hexFromArgb,
-  Hct,
-  SchemeExpressive,
-  SchemeFidelity,
-  SchemeMonochrome,
-  SchemeTonalSpot,
-  SchemeVibrant,
-} from "@material/material-color-utilities";
-import type { Palette, SchemeName } from "./types";
+import type { SchemeName } from "./types";
 
-const SCHEMES = {
-  tonalSpot: SchemeTonalSpot,
-  vibrant: SchemeVibrant,
-  expressive: SchemeExpressive,
-  fidelity: SchemeFidelity,
-  monochrome: SchemeMonochrome,
+// Melomaniac ui/theme/tokens.py, Sala base tokens (ARGB converted to CSS RGB).
+const sala = {
+  background: "#000000",
+  panel: "#080808",
+  inset: "#050608",
+  surface: "#111118",
+  list: "#161622",
+  chip: "#1A1A22",
+  paper: "#E9E2D0",
+  paperShadow: "#224799",
+  hanko: "#D9443B",
+  disc: "#060609",
+  primary: "#4F8BFF",
+  onPrimary: "#06101F",
+  accentDim: "#2D5FCC",
+  accentHalo: "#2A3F5C",
+  outline: "#3D4455",
+  outlineVariant: "#2A3040",
+  rowBorder: "#252530",
+  onSurface: "#F2EDE4",
+  onSurfaceVariant: "#848DA1",
 };
 
-const ROLES = [
-  "primary", "onPrimary", "primaryContainer", "onPrimaryContainer",
-  "secondary", "onSecondary", "secondaryContainer", "onSecondaryContainer",
-  "tertiary", "onTertiary", "tertiaryContainer", "onTertiaryContainer",
-  "error", "onError", "errorContainer", "onErrorContainer",
-  "surface", "surfaceDim", "surfaceBright", "surfaceContainerLowest", "surfaceContainerLow",
-  "surfaceContainer", "surfaceContainerHigh", "surfaceContainerHighest",
-  "onSurface", "onSurfaceVariant", "outline", "outlineVariant", "inverseSurface", "inverseOnSurface",
-  "inversePrimary", "scrim", "shadow",
-] as const;
-
-export function palette(seed: string, scheme: SchemeName, dark: boolean): Palette {
-  const Scheme = SCHEMES[scheme] ?? SchemeTonalSpot;
-  const s = new Scheme(Hct.fromInt(argbFromHex(seed)), dark, 0) as unknown as Record<string, number>;
-  const out: Palette = {};
-  for (const r of ROLES) out[r] = hexFromArgb(s[r]);
-  return out;
+// Keep the old arguments so profiles exported by the original editor still load.
+export function palette(_seed: string, _scheme: SchemeName, _dark: boolean) {
+  return {
+    ...sala,
+    // Legacy role names used by the editor's stylesheet.
+    primaryContainer: sala.accentHalo,
+    onPrimaryContainer: sala.onSurface,
+    secondary: sala.onSurfaceVariant,
+    onSecondary: sala.panel,
+    secondaryContainer: sala.chip,
+    onSecondaryContainer: sala.onSurface,
+    tertiary: sala.paper,
+    onTertiary: sala.panel,
+    tertiaryContainer: sala.list,
+    onTertiaryContainer: sala.onSurface,
+    error: "#FF4444",
+    surfaceContainerLowest: sala.background,
+    surfaceContainerLow: sala.panel,
+    surfaceContainer: sala.surface,
+    surfaceContainerHigh: sala.list,
+    surfaceContainerHighest: sala.chip,
+    inverseSurface: sala.paper,
+    inverseOnSurface: sala.panel,
+    shadow: sala.background,
+    scrim: sala.background,
+  };
 }

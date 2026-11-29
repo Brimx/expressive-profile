@@ -246,7 +246,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: metawka/expressive-profile@v1
+      - uses: Brimx/expressive-profile@melomaniac
         with:
           token: \${{ secrets.PROFILE_TOKEN || github.token }}
 `;

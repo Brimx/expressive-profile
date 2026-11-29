@@ -1,29 +1,21 @@
 @font-face {
-  font-family: G;
-  src: url("/gsf.woff2") format("woff2");
-  font-weight: 400 800;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: R;
-  src: url("/rf-cyr.woff2") format("woff2");
-  font-weight: 400 800;
-  unicode-range: U+0400-04FF;
+  font-family: "Stack Sans Text";
+  src: url("../../fonts/StackSansText-Regular.woff2") format("woff2");
+  font-weight: 400;
   font-display: swap;
 }
 
 :root {
-  --primary: #8a4a64;
-  --on-primary: #fff;
-  --surface: #fff8f8;
-  --on-surface: #22191c;
-  --font: G, R, "Google Sans", "Segoe UI", Roboto, system-ui, sans-serif;
+  --primary: #4f8bff;
+  --on-primary: #06101f;
+  --surface: #111118;
+  --on-surface: #f2ede4;
+  --font: "Stack Sans Text", system-ui, sans-serif;
   --r-xl: 28px;
   --r-lg: 20px;
   --r-md: 14px;
   --ease: cubic-bezier(.2, 0, 0, 1);
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 * {
@@ -36,7 +28,6 @@ body {
   background: var(--surface);
   color: var(--on-surface);
   font-family: var(--font);
-  font-variation-settings: "ROND" 100;
   -webkit-font-smoothing: antialiased;
   transition: background-color .5s var(--ease), color .5s var(--ease);
 }
@@ -45,7 +36,6 @@ button,
 input,
 textarea {
   font: inherit;
-  font-variation-settings: inherit;
   color: inherit;
 }
 
@@ -436,14 +426,13 @@ a {
 }
 
 .cards {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px 2%;
 }
 
 .cards img {
-  width: 49%;
+  width: 100%;
 }
 
 .buttons {

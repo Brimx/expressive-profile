@@ -1,48 +1,55 @@
 import metrics from "./metrics.json";
-import { FONT, FONT_CYR } from "./fontdata";
+import { fontData } from "./fontdata";
 import type { Icons, Palette, ShapeName } from "./types";
 
-const METRICS = metrics as Record<string, Record<string, number>>;
+const families = {
+  notch: ["Stack Sans Notch", 700, "sans-serif"],
+  headline: ["Stack Sans Headline", 600, "sans-serif"],
+  body: ["Stack Sans Text", 400, "sans-serif"],
+  mono: ["Profile Mono", 400, "monospace"],
+} as const;
+type Face = keyof typeof families;
+const advances: Record<Face, Record<string, number>> = metrics;
+const segmenter = new Intl.Segmenter();
 
-// Text
 export function esc(s: string) {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
+  return s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ud800-\udfff\ufffe\uffff]/gu, "�")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
 }
 
-export function textWidth(s: string, size: number, weight = 400) {
-  const key = [400, 500, 600, 700].reduce((a, b) => (Math.abs(b - weight) < Math.abs(a - weight) ? b : a));
-  const table = METRICS[String(key)];
-  let w = 0;
-  for (const c of s) w += table[c] ?? 0.55;
-  return w * size;
+export function textWidth(s: string, size: number, face: Face = "body") {
+  let width = 0;
+  for (const c of s.normalize("NFC")) width += advances[face][c] ?? (/\p{Mark}/u.test(c) ? 0 : 1.25);
+  return width * size * 1.02;
 }
 
-export function wrap(s: string, size: number, width: number, weight = 400, lines = 2) {
+export function wrap(s: string, size: number, width: number, face: Face = "body") {
   const out: string[] = [];
-  let cur = "";
+  let line = "";
   for (const word of s.split(/\s+/).filter(Boolean)) {
-    const trial = cur ? `${cur} ${word}` : word;
-    if (textWidth(trial, size, weight) <= width || !cur) cur = trial;
-    else {
-      out.push(cur);
-      cur = word;
+    const trial = line ? `${line} ${word}` : word;
+    if (textWidth(trial, size, face) <= width) {
+      line = trial;
+      continue;
+    }
+    if (line) out.push(line);
+    line = word;
+    if (textWidth(word, size, face) <= width) continue;
+    line = "";
+    for (const { segment } of segmenter.segment(word)) {
+      if (line && textWidth(line + segment, size, face) > width) {
+        out.push(line);
+        line = "";
+      }
+      line += segment;
     }
   }
-  out.push(cur);
-  if (out.length > lines) {
-    out.length = lines;
-    let last = out[lines - 1];
-    while (textWidth(last + "…", size, weight) > width && last.includes(" ")) last = last.slice(0, last.lastIndexOf(" "));
-    out[lines - 1] = last + "…";
-  }
+  if (line) out.push(line);
   return out;
 }
 
-export function fit(s: string, size: number, width: number, weight = 400) {
-  if (textWidth(s, size, weight) <= width) return s;
-  let t = s;
-  while (t.length > 1 && textWidth(t + "…", size, weight) > width) t = t.slice(0, -1);
-  return t.trimEnd() + "…";
+export function fitSize(s: string, size: number, width: number, face: Face = "body") {
+  return Math.min(size, width / (textWidth(s, 1, face) || 1));
 }
 
 export function mix(a: string, b: string, t: number) {
@@ -51,8 +58,8 @@ export function mix(a: string, b: string, t: number) {
   return "#" + pa.map((x, i) => Math.round(x + (pb[i] - x) * t).toString(16).padStart(2, "0")).join("");
 }
 
-// Shapes
-export const SHAPE_PARAMS: Record<ShapeName, [number, number, number]> = {
+// The web editor still uses these shapes for its own branding.
+const shapeParams: Record<ShapeName, [number, number, number]> = {
   cookie: [9, 0.07, 1],
   cookie12: [12, 0.05, 1],
   clover: [4, 0.2, 1],
@@ -63,19 +70,12 @@ export const SHAPE_PARAMS: Record<ShapeName, [number, number, number]> = {
   gem: [6, 0.07, 1.6],
 };
 
-export const SHAPE_NAMES = Object.keys(SHAPE_PARAMS) as ShapeName[];
-const STEPS = 180;
-
 export function radii(kind: ShapeName) {
-  const [n, a, sharp] = SHAPE_PARAMS[kind] ?? SHAPE_PARAMS.cookie;
-  const out: number[] = [];
-  for (let i = 0; i < STEPS; i++) {
-    const t = (2 * Math.PI * i) / STEPS;
-    const c = Math.cos(n * t);
-    const wave = Math.sign(c) * Math.abs(c) ** (1 / sharp);
-    out.push(1 - a + a * wave);
-  }
-  return out;
+  const [n, amplitude, sharpness] = shapeParams[kind];
+  return Array.from({ length: 180 }, (_, i) => {
+    const c = Math.cos(n * 2 * Math.PI * i / 180);
+    return 1 - amplitude + amplitude * Math.sign(c) * Math.abs(c) ** (1 / sharpness);
+  });
 }
 
 export function radiiPath(rs: number[], cx: number, cy: number, r: number) {
@@ -86,11 +86,41 @@ export function radiiPath(rs: number[], cx: number, cy: number, r: number) {
   return "M" + pts.join(" L") + " Z";
 }
 
-export function shape(kind: ShapeName, cx: number, cy: number, r: number) {
-  return radiiPath(radii(kind), cx, cy, r);
+export function rect(x: number, y: number, w: number, h: number, fill: string, stroke?: string, radius = 3) {
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${radius}" fill="${fill}"${stroke ? ` stroke="${stroke}"` : ""}/>`;
 }
 
-// Icons
+export function hanko(p: Palette, x: number, y: number, size: number) {
+  return `<g transform="translate(${x} ${y}) scale(${size / 24})">${rect(0, 0, 24, 24, p.hanko)}` +
+    `<path d="M6 7h12M8 12h8m-5 0v5m-4 0h10" fill="none" stroke="${p.panel}" stroke-width="1.5"/></g>`;
+}
+
+export function disc(p: Palette, cx: number, cy: number, r: number, label: string, labelFill = p.list, labelRadius = r * 0.42) {
+  const grooves: string[] = [];
+  for (let radius = r - 5, n = 0; radius > labelRadius + 2; radius -= 4, n++) {
+    const stroke = n % 2 ? p.primary : p.outline;
+    grooves.push(`<circle r="${radius}" stroke="${stroke}" stroke-opacity="${n % 2 ? ".16" : ".48"}"/>`);
+  }
+  const seal = r * 0.16;
+  return `<g transform="translate(${cx} ${cy})"><circle r="${r}" fill="${p.disc}" stroke="${p.outline}"/>` +
+    `<g class="spin"><circle r="${r}" fill="none" stroke="none"/>` +
+    `<g fill="none" stroke-width="1">${grooves.join("")}` +
+    `<path d="M${-r * 0.83} 0a${r * 0.83} ${r * 0.83} 0 0 1 ${r * 0.44} ${-r * 0.73}" stroke="${p.outline}" opacity=".6"/></g>` +
+    hanko(p, r * 0.49, -r * 0.40, seal) + `</g>` +
+    `<circle r="${labelRadius}" fill="${labelFill}" stroke="${p.outline}"/>${label}` +
+    `<circle r="${Math.max(1.5, r * 0.043)}" fill="${p.panel}" stroke="${p.outline}" stroke-width="1"/></g>`;
+}
+
+export function seigaiha(w: number, h: number, p: Palette) {
+  const arcs: string[] = [];
+  for (const [x, y] of [[0, 16], [32, 16], [16, 32]]) {
+    for (const r of [4, 8, 12, 16]) arcs.push(`M${x - r} ${y}a${r} ${r} 0 0 1 ${2 * r} 0`);
+  }
+  return `<defs><pattern id="seigaiha" width="32" height="32" patternUnits="userSpaceOnUse">` +
+    `<path d="${arcs.join(" ")}" fill="none" stroke="${p.outline}"/></pattern></defs>` +
+    rect(0, 0, w, h, p.panel) + `<rect width="${w}" height="${h}" rx="3" fill="url(#seigaiha)" opacity=".55"/>`;
+}
+
 export function icon(icons: Icons, name: string, x: number, y: number, size: number, fill: string) {
   if (name.startsWith("brand:")) {
     const b = icons.brand[name.slice(6)];
@@ -103,84 +133,44 @@ export function icon(icons: Icons, name: string, x: number, y: number, size: num
   return `<path d="${d}" fill="${fill}" transform="translate(${x.toFixed(1)} ${(y + 960 * s).toFixed(1)}) scale(${s.toFixed(4)})"/>`;
 }
 
-// Svg
 export function txt(
   x: number, y: number, s: string, size: number, fill: string,
-  o: { weight?: number; cls?: string; delay?: number; anchor?: string; extra?: string } = {},
+  { face = "body", anchor = "start" }: { face?: Face; anchor?: "start" | "middle" | "end" } = {},
 ) {
-  let style = `font-size:${size}px;font-weight:${o.weight ?? 400};`;
-  if (o.delay !== undefined) style += `animation-delay:${o.delay.toFixed(2)}s;`;
-  const c = o.cls ? ` class="${o.cls}"` : "";
-  return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" fill="${fill}" text-anchor="${o.anchor ?? "start"}" style="${style}"${c}${o.extra ?? ""}>${esc(s)}</text>`;
+  return `<text class="font-${face}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" fill="${fill}" text-anchor="${anchor}" font-size="${size.toFixed(2)}">${esc(s.normalize("NFC"))}</text>`;
 }
 
-export function pop(body: string, delay: number, cls = "pop") {
-  return `<g class="${cls}" style="animation-delay:${delay.toFixed(2)}s">${body}</g>`;
-}
-
-const CSS = `
-.up{animation:up .8s cubic-bezier(.05,.7,.1,1) both}
-.pop{transform-box:fill-box;transform-origin:center;animation:pop .6s cubic-bezier(.34,1.56,.64,1) both}
-.fade{animation:fade .9s ease both}
-.spin{transform-box:fill-box;transform-origin:center;animation:spin 40s linear infinite}
-.spin-r{transform-box:fill-box;transform-origin:center;animation:spin 28s linear infinite reverse}
-.bob{transform-box:fill-box;transform-origin:center;animation:bob 7s ease-in-out infinite}
-.grow{transform-box:fill-box;transform-origin:left center;animation:grow 1.1s cubic-bezier(.2,0,0,1) both}
-.wght{animation:wght 1.6s cubic-bezier(.2,0,0,1) .2s both}
-.wave{animation:wave 2.4s linear infinite}
-.blink{animation:blink 1s step-end infinite}
-@keyframes blink{50%{opacity:0}}
-@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-@keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
-@keyframes fade{from{opacity:0}to{opacity:1}}
+const motionCSS = `
+.reveal{animation:reveal 400ms ease-in-out both}
+.enter{animation:enter 200ms ease-in-out both}
+.spin{transform-box:fill-box;transform-origin:center;animation:spin 1800ms linear infinite}
+@keyframes reveal{from{opacity:.7}}
+@keyframes enter{from{transform:translateY(4px)}}
 @keyframes spin{to{transform:rotate(360deg)}}
-@keyframes bob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-10px) rotate(12deg)}}
-@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-@keyframes wght{from{font-variation-settings:'ROND' 100,'wght' 400}to{font-variation-settings:'ROND' 100,'wght' 760}}
-@keyframes wave{from{transform:translateX(0)}to{transform:translateX(-48px)}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important}}`;
+@media (prefers-reduced-motion:reduce){.reveal,.enter,.spin{animation:none}}`;
 
-export function svg(w: number, h: number, body: string, title: string, motion = true, extra = "") {
-  const cyr = /[Ѐ-ӿ]/.test(body)
-    ? `@font-face{font-family:R;src:url(data:font/woff2;base64,${FONT_CYR}) format('woff2');font-weight:400 800}`
-    : "";
-  const fonts = body.includes("<text")
-    ? `@font-face{font-family:G;src:url(data:font/woff2;base64,${FONT}) format('woff2');font-weight:400 800}` + cyr
-    : "";
-  const css =
-    fonts +
-    `text{font-family:G,R,'Google Sans','Segoe UI',Roboto,sans-serif;font-variation-settings:'ROND' 100}` +
-    CSS +
-    extra +
-    (motion ? "" : "*{animation:none!important}");
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" ` +
-    `width="${+w.toFixed(2)}" height="${+h.toFixed(2)}" viewBox="0 0 ${+w.toFixed(2)} ${+h.toFixed(2)}" role="img" aria-label="${esc(title)}">` +
-    `<title>${esc(title)}</title><style>${css}</style>${body}</svg>`
-  );
+export function svg(w: number, h: number, body: string, title: string, motion = true) {
+  const fonts = (Object.keys(families) as Face[]).filter((face) => body.includes(`class="font-${face}"`)).map((face) => {
+    const [family, weight, fallback] = families[face];
+    return `@font-face{font-family:'${family}';src:url(data:font/woff2;base64,${fontData[face]}) format('woff2');font-weight:${weight}}` +
+      `.font-${face}{font-family:'${family}',${fallback};font-weight:${weight};font-kerning:none}`;
+  }).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${+w.toFixed(2)}" height="${+h.toFixed(2)}" viewBox="0 0 ${+w.toFixed(2)} ${+h.toFixed(2)}" role="img" aria-label="${esc(title)}">` +
+    `<title>${esc(title)}</title><style>${fonts}${motion ? motionCSS : ""}</style>${body}</svg>`;
 }
 
 export function chip(
   icons: Icons, p: Palette, x: number, y: number, label: string,
-  o: { icon?: string; delay?: number; h?: number; size?: number; style?: "tonal" | "outlined" } = {},
+  { glyph, bg = p.chip, fg = p.onSurface, face = "body", maxWidth = 840 }: { glyph?: string; bg?: string; fg?: string; face?: Face; maxWidth?: number } = {},
 ): [string, number] {
-  const h = o.h ?? 36;
-  const size = o.size ?? 15;
-  const pad = 14;
-  const iw = o.icon ? 18 : 0;
-  const gap = o.icon ? 8 : 0;
-  const w = pad * 2 + iw + gap + textWidth(label, size, 500);
-  let bg: string;
-  let fg: string;
-  if (o.style === "tonal") {
-    bg = `<rect x="${x}" y="${y}" width="${w.toFixed(1)}" height="${h}" rx="10" fill="${p.secondaryContainer}"/>`;
-    fg = p.onSecondaryContainer;
-  } else {
-    bg = `<rect x="${x + 0.5}" y="${y + 0.5}" width="${(w - 1).toFixed(1)}" height="${h - 1}" rx="10" fill="${p.surfaceContainerLow}" stroke="${p.outlineVariant}"/>`;
-    fg = p.onSurfaceVariant;
-  }
-  let body = bg;
-  if (o.icon) body += icon(icons, o.icon, x + pad, y + (h - 18) / 2, 18, p.primary);
-  body += txt(x + pad + iw + gap, y + h / 2 + size * 0.36, label, size, fg, { weight: 500 });
-  return [pop(body, o.delay ?? 0), w];
+  const pad = 12;
+  const lead = glyph ? 22 : 0;
+  const size = fitSize(label, face === "mono" ? 12 : 14, maxWidth - 2 * pad - lead, face);
+  const w = Math.ceil(2 * pad + lead + textWidth(label, size, face));
+  return [
+    rect(x, y, w, 28, bg) +
+      (glyph ? icon(icons, glyph, x + pad, y + 7, 14, fg) : "") +
+      txt(x + pad + lead, y + 14 + size * 0.34, label, size, fg, { face }),
+    w,
+  ];
 }

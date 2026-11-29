@@ -1,6 +1,6 @@
 export type BlockId = "hero" | "about" | "stack" | "projects" | "stats" | "streak" | "socials" | "wave" | "buttons";
 export type ShapeName = "cookie" | "cookie12" | "clover" | "sunny" | "flower" | "pill" | "soft" | "gem";
-export type SchemeName = "tonalSpot" | "vibrant" | "expressive" | "fidelity" | "monochrome";
+export type SchemeName = "sala" | "tonalSpot" | "vibrant" | "expressive" | "fidelity" | "monochrome";
 export type Lang = "en" | "ru";
 
 export interface Item {
@@ -39,7 +39,7 @@ export interface Config {
     name: string;
     subtitle: string;
     typing: boolean;
-    avatarShape: ShapeName;
+    avatarShape: ShapeName | "disc";
     chips: Item[];
   };
   about: { title: string; items: Item[] };
@@ -47,6 +47,8 @@ export interface Config {
   projects: {
     source: "pinned" | "manual";
     repos: string[];
+    /** Repository name from the selected source; rendered first and full-width. */
+    featured?: string;
     overrides: Record<string, Override>;
     empty: string;
     fork: string;
@@ -106,4 +108,4 @@ export interface Icons {
   brand: Record<string, { t: string; d: string; c?: string }>;
 }
 
-export type Palette = Record<string, string>;
+export type Palette = ReturnType<typeof import("./palette").palette>;

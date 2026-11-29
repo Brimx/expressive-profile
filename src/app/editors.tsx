@@ -1,10 +1,10 @@
 import { AnimatePresence, motion, Reorder, useDragControls } from "motion/react";
 import { useState } from "react";
-import { projectList, projectView } from "../render/blocks";
-import type { Config, Data, Repo, SchemeName } from "../render";
+import { isFeatured, projectList, projectView } from "../render/blocks";
+import type { Config, Data, Repo } from "../render";
 import type { Dict } from "./i18n";
 import { activePreset, applyPreset, PRESETS, type PresetId } from "./presets";
-import { bouncy, Button, Field, Glyph, IconButton, IconSelect, ItemList, Section, Segmented, ShapePicker, spring, Switch } from "./ui";
+import { bouncy, Button, Field, Glyph, IconButton, IconSelect, ItemList, Section, Segmented, spring, Switch } from "./ui";
 
 export type SheetId = "hero" | "about" | "stack" | "projects" | "stats" | "streak" | "socials" | "buttons" | "style";
 
@@ -26,9 +26,6 @@ function Hero({ c, set, t }: Props) {
         <Field label={t.name} value={h.name} placeholder={c.login || t.namePlaceholder} onChange={(name) => up({ name })} maxLength={32} />
         <Field label={t.subtitle} value={h.subtitle} onChange={(subtitle) => up({ subtitle })} multiline maxLength={140} />
         <Switch label={t.typing} value={h.typing} onChange={(typing) => up({ typing })} />
-      </Section>
-      <Section title={t.avatarShape}>
-        <ShapePicker value={h.avatarShape} onChange={(s) => up({ avatarShape: s ?? "cookie12" })} />
       </Section>
       <Section title={t.chips}>
         <ItemList items={h.chips} onChange={(chips) => up({ chips })} t={t} max={4} fresh={{ icon: "star", label: "New" }} />
@@ -131,8 +128,8 @@ function Projects({ c, set, t, d }: Props) {
           values={list.map((r) => r.name)}
           onReorder={(repos: string[]) => up({ source: "manual", repos })}
         >
-          {list.map((r, i) => (
-            <RepoRow key={r.name} repo={r} index={i} c={c} t={t} open={open === r.name} onToggle={() => setOpen(open === r.name ? null : r.name)} up={up} />
+          {list.map((r) => (
+            <RepoRow key={r.name} repo={r} c={c} t={t} open={open === r.name} onToggle={() => setOpen(open === r.name ? null : r.name)} up={up} />
           ))}
         </Reorder.Group>
       </Section>
@@ -144,17 +141,18 @@ function Projects({ c, set, t, d }: Props) {
   );
 }
 
-function RepoRow({ repo: r, index, c, t, open, onToggle, up }: { repo: Repo; index: number; c: Config; t: Dict; open: boolean; onToggle: () => void; up: (v: Partial<Config["projects"]>) => void }) {
+function RepoRow({ repo: r, c, t, open, onToggle, up }: { repo: Repo; c: Config; t: Dict; open: boolean; onToggle: () => void; up: (v: Partial<Config["projects"]>) => void }) {
   const controls = useDragControls();
   const pr = c.projects;
   const o = pr.overrides[r.name] ?? {};
-  const v = projectView(c, r, index);
+  const v = projectView(c, r);
+  const featured = isFeatured(c, r);
   const setO = (x: Partial<typeof o>) => up({ overrides: { ...pr.overrides, [r.name]: { ...o, ...x } } });
   return (
     <Reorder.Item value={r.name} as="div" className={`repo${open ? " open" : ""}`} dragListener={false} dragControls={controls} transition={spring} whileDrag={{ scale: 1.03, zIndex: 5 }}>
       <div className="repo-head">
-        <span className="grip" onPointerDown={(e) => controls.start(e)} title={t.move}>
-          <Glyph name="drag_indicator" size={20} />
+        <span className="grip" onPointerDown={featured ? undefined : (e) => controls.start(e)} title={featured ? t.featured : t.move}>
+          <Glyph name={featured ? "star" : "drag_indicator"} size={20} />
         </span>
         <button type="button" className="repo-open" onClick={onToggle}>
           <span className="repo-icon"><Glyph name={v.icon} size={20} /></span>
@@ -173,8 +171,7 @@ function RepoRow({ repo: r, index, c, t, open, onToggle, up }: { repo: Repo; ind
               <IconSelect value={o.icon} onChange={(icon) => setO({ icon })} t={t} />
               {o.icon && <Button kind="text" onClick={() => setO({ icon: undefined })}>{t.auto}</Button>}
             </div>
-            <span className="field-label">{t.shape}</span>
-            <ShapePicker value={o.shape} onChange={(shape) => setO({ shape })} allowAuto autoLabel={t.auto} />
+            <Switch label={t.featured} value={featured} onChange={(on) => up({ featured: on ? r.name : undefined })} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -234,20 +231,13 @@ function Socials({ c, set, t }: Props) {
       <Segmented value={st.variant} onChange={(variant) => up({ variant })} options={[["icon", t.socialIcons], ["chip", t.socialChips]]} />
       <Switch label={t.cardBg} value={!!st.card} onChange={(card) => up({ card })} />
       <div className="chips-wrap">
-        {(Object.keys(t.socialFills) as Config["socials"]["fill"][]).map((f) => (
+        {(["tonal", "filled", "outlined"] as const).map((f) => (
           <motion.button key={f} type="button" layout className={`filter-chip${st.fill === f ? " on" : ""}`} onClick={() => up({ fill: f })} whileTap={{ scale: 0.92 }} transition={bouncy}>
             {st.fill === f && <Glyph name="check" size={18} />}
             {t.socialFills[f]}
           </motion.button>
         ))}
       </div>
-    </Section>
-    <Section title={t.shape}>
-      {st.variant === "icon" ? (
-        <ShapePicker value={st.shape} onChange={(shape) => up({ shape })} allowAuto autoLabel={t.mix} />
-      ) : (
-        <Segmented value={st.shape === "soft" ? "soft" : "pill"} onChange={(v) => up({ shape: v === "soft" ? "soft" : undefined })} options={[["pill", t.rounded], ["soft", t.squarish]]} />
-      )}
     </Section>
     <Section title={t.socialUrl}>
       <ItemList
@@ -296,9 +286,7 @@ function Buttons({ c, set, t }: Props) {
 }
 
 // Style
-export const SEEDS = ["#FF5CA8", "#B36CFF", "#5C7CFF", "#2BB3C0", "#3DAA6B", "#C9A800", "#FF8A3D", "#E5484D"];
-
-function Style({ c, set, t, avatarSeed, onReset, onImage }: Props & { avatarSeed: string | null; onReset: () => void; onImage: (f: File) => void }) {
+function Style({ c, set, t, onReset }: Props & { onReset: () => void }) {
   const preset = activePreset(c);
   return (
     <>
@@ -316,40 +304,6 @@ function Style({ c, set, t, avatarSeed, onReset, onImage }: Props & { avatarSeed
           ))}
         </div>
       </Section>
-      <Section title={t.seed}>
-        <div className="swatches">
-          {SEEDS.map((s) => (
-            <motion.button key={s} type="button" className={`swatch${c.seed.toUpperCase() === s ? " on" : ""}`} style={{ background: s }} onClick={() => set((c) => ({ ...c, seed: s, seedFromAvatar: false }))} whileTap={{ scale: 0.85 }} whileHover={{ scale: 1.1 }} transition={bouncy} aria-label={s}>
-              {c.seed.toUpperCase() === s && <Glyph name="check" size={20} />}
-            </motion.button>
-          ))}
-          <label className={`swatch custom${!SEEDS.includes(c.seed.toUpperCase()) ? " on" : ""}`} title={t.custom} style={{ background: c.seed }}>
-            <Glyph name="palette" size={20} />
-            <input type="color" value={c.seed} onChange={(e) => set((c) => ({ ...c, seed: e.target.value.toUpperCase(), seedFromAvatar: false }))} />
-          </label>
-        </div>
-        <label className="from-avatar file">
-          <Glyph name="add_photo_alternate" size={22} />
-          {t.fromImage}
-          <input type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; if (f) onImage(f); e.target.value = ""; }} />
-        </label>
-        {avatarSeed && (
-          <button type="button" className={`from-avatar${c.seedFromAvatar ? " on" : ""}`} onClick={() => set((c) => ({ ...c, seed: avatarSeed, seedFromAvatar: true }))}>
-            <span className="dot" style={{ background: avatarSeed }} />
-            {t.fromAvatar}
-          </button>
-        )}
-      </Section>
-      <Section title={t.scheme}>
-        <div className="chips-wrap">
-          {(Object.keys(t.schemes) as SchemeName[]).map((s) => (
-            <motion.button key={s} type="button" layout className={`filter-chip${c.scheme === s ? " on" : ""}`} onClick={() => set((c) => ({ ...c, scheme: s }))} whileTap={{ scale: 0.92 }} transition={bouncy}>
-              {c.scheme === s && <Glyph name="check" size={18} />}
-              {t.schemes[s]}
-            </motion.button>
-          ))}
-        </div>
-      </Section>
       <Section>
         <Switch label={t.iconFill} value={c.iconFill !== false} onChange={(iconFill) => set((c) => ({ ...c, iconFill }))} />
         <Switch label={t.motion} value={c.motion} onChange={(motion) => set((c) => ({ ...c, motion }))} />
@@ -361,7 +315,7 @@ function Style({ c, set, t, avatarSeed, onReset, onImage }: Props & { avatarSeed
   );
 }
 
-export function SheetBody({ id, ...p }: Props & { id: SheetId; avatarSeed: string | null; onReset: () => void; onImage: (f: File) => void }) {
+export function SheetBody({ id, ...p }: Props & { id: SheetId; onReset: () => void }) {
   if (id === "hero") return <Hero {...p} />;
   if (id === "about") return <About {...p} />;
   if (id === "stack") return <Stack {...p} />;

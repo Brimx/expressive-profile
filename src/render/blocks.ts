@@ -1,10 +1,13 @@
-import { chip, esc, fit, icon, mix, pop, shape, svg, textWidth, txt, wrap } from "./kit";
-import type { Config, Data, Icons, LinkButton, Palette, Repo, ShapeName, Social } from "./types";
+import { chip, disc, esc, fitSize, hanko, icon, mix, rect, seigaiha, svg, textWidth, txt, wrap } from "./kit";
+import type { Config, Data, Icons, LinkButton, Palette, Repo, Social } from "./types";
 
 export const W = 840;
-export const CARD_SHAPES: ShapeName[] = ["cookie", "clover", "sunny", "flower"];
-export const REPO_URL = "https://github.com/metawka/expressive-profile";
+export const REPO_URL = "https://github.com/Brimx/expressive-profile";
 export const SITE_URL = "https://metawka.github.io/expressive-profile/";
+const PAD = 24;
+const INNER = W - PAD * 2;
+const GAP = 8;
+const CARD_WIDTH = (W - 16) / 2;
 
 const ICON_RULES: [string[], string][] = [
   [["zip", "archive", "7-zip", "rar"], "folder_zip"],
@@ -47,370 +50,303 @@ interface Ctx {
   i: Icons;
 }
 
-function sectionTitle(x: number, y: number, label: string, ic: string, { p, i }: Ctx, delay = 0) {
-  const tile = `<path class="pop" style="animation-delay:${delay.toFixed(2)}s" d="${shape("cookie", x + 20, y + 20, 20)}" fill="${p.primaryContainer}"/>`;
-  const glyph = pop(icon(i, ic, x + 9, y + 9, 22, p.onPrimaryContainer), delay + 0.05);
-  return tile + glyph + txt(x + 54, y + 28, fit(label, 24, W - x - 82, 600), 24, p.onSurface, { weight: 600, cls: "up", delay });
+function panel(p: Palette, w: number, h: number, fill = p.panel) {
+  return rect(0.5, 0.5, w - 1, h - 1, fill, p.outline);
 }
 
-// Hero
+function tile({ p, i }: Ctx, name: string, x: number, y: number, size = 32) {
+  return rect(x, y, size, size, p.list) + icon(i, name, x + (size - 18) / 2, y + (size - 18) / 2, 18, p.onSurfaceVariant);
+}
+
+function sectionTitle(ctx: Ctx, label: string, glyph: string) {
+  return tile(ctx, glyph, PAD, 16) +
+    txt(68, 39, label, fitSize(label, 20, W - 68 - PAD, "headline"), ctx.p.onSurface, { face: "headline" });
+}
+
 export function hero(ctx: Ctx, avatar: string | null) {
   const { c, p, i } = ctx;
-  const h = 300;
-  const b = [`<clipPath id="card"><rect width="${W}" height="${h}" rx="32"/></clipPath>`];
-  b.push(`<rect width="${W}" height="${h}" rx="32" fill="${p.surfaceContainer}"/>`);
-  b.push('<g clip-path="url(#card)">');
-  b.push(`<path class="spin" d="${shape("flower", 780, 30, 150)}" fill="${p.primaryContainer}"/>`);
-  b.push(`<path class="bob" d="${shape("clover", 690, 292, 62)}" fill="${p.tertiaryContainer}"/>`);
-  b.push(`<path class="spin-r" d="${shape("sunny", 812, 236, 34)}" fill="${p.secondaryContainer}"/>`);
-  b.push("</g>");
-  const cx = 150;
-  const cy = 150;
-  const frame = c.hero.avatarShape;
-  b.push(`<path class="spin" d="${shape("sunny", cx, cy, 112)}" fill="${p.primary}" opacity=".9"/>`);
-  b.push(`<clipPath id="ava"><path d="${shape(frame, cx, cy, 98)}"/></clipPath>`);
-  b.push(`<path d="${shape(frame, cx, cy, 102)}" fill="${p.surfaceContainer}"/>`);
-  if (avatar) {
-    b.push(`<g class="fade"><image href="${avatar}" x="${cx - 100}" y="${cy - 100}" width="200" height="200" clip-path="url(#ava)" preserveAspectRatio="xMidYMid slice"/></g>`);
-  } else {
-    b.push(`<path d="${shape(frame, cx, cy, 98)}" fill="${p.primaryContainer}"/>`);
-    b.push(icon(i, "person", cx - 44, cy - 44, 88, p.onPrimaryContainer));
-  }
-  const x = 294;
+  const x = 244;
+  const room = W - x - 84;
   const name = c.hero.name || c.login;
-  const room = W - x - 40;
-  const size = Math.min(68, room / Math.max(1, textWidth(name, 1, 700)));
-  b.push(txt(x, 92, c.hero.greeting, 22, p.onSurfaceVariant, { weight: 500, cls: "up", delay: 0.1 }));
-  b.push(pop(txt(x - 3, 156, name, size, p.onSurface, { cls: "wght" }), 0.2, "up"));
-  const lines = wrap(c.hero.subtitle, 19, 430, 400, 2);
-  let extra = "";
-  if (c.hero.typing && c.motion && lines.join("")) {
-    const [body, css] = typing(lines, x, p);
-    b.push(body);
-    extra = css;
-  } else lines.forEach((line, n) => {
-    b.push(txt(x, 194 + n * 26, line, 19, p.onSurfaceVariant, { cls: "up", delay: 0.35 + n * 0.08 }));
-  });
-  let cx2 = x;
-  c.hero.chips.forEach((item, n) => {
-    const [g, w] = chip(i, p, cx2, 236, item.label, { icon: item.icon, delay: 0.6 + n * 0.1, style: "tonal" });
-    if (cx2 + w > W - 24) return;
-    b.push(g);
-    cx2 += w + 8;
-  });
-  return svg(W, h, b.join(""), `${c.hero.greeting} ${name}`, c.motion, extra);
+  const subtitle = wrap(c.hero.subtitle, 16, room);
+  let chipX = x;
+  let chipY = 203 + Math.max(0, subtitle.length - 2) * 22;
+  const chips: string[] = [];
+  for (const item of c.hero.chips) {
+    const options = { glyph: item.icon, bg: p.list, maxWidth: room };
+    const [, width] = chip(i, p, chipX, chipY, item.label, options);
+    if (chipX + width > x + room) {
+      chipX = x;
+      chipY += 28 + GAP;
+    }
+    chips.push(chip(i, p, chipX, chipY, item.label, options)[0]);
+    chipX += width + GAP;
+  }
+  const h = Math.max(256, chipY + 52);
+  const grid = Array.from({ length: 12 }, (_, n) => `M${548 + n * 40} 0l-${h * 0.3} ${h}`).join(" ");
+  const label = avatar
+    ? `<defs><clipPath id="avatar"><circle r="52"/></clipPath></defs><image href="${esc(avatar)}" x="-52" y="-52" width="104" height="104" preserveAspectRatio="xMidYMid slice" clip-path="url(#avatar)"/>`
+    : txt(0, 9, [...name][0]?.toUpperCase() ?? "", 40, p.onSurface, { face: "notch", anchor: "middle" });
+  const copy = [
+    txt(x, 62, c.hero.greeting, fitSize(c.hero.greeting, 16, room, "notch"), p.onSurfaceVariant, { face: "notch" }),
+    txt(x, 124, name, fitSize(name, 64, room, "notch"), p.onSurface, { face: "notch" }),
+    ...subtitle.map((line, n) => txt(x, 156 + n * 22, line, 16, p.onSurfaceVariant)),
+    ...chips,
+  ].join("");
+  const body = panel(p, W, h) +
+    `<defs><clipPath id="hero-frame">${rect(1, 1, W - 2, h - 2, p.panel)}</clipPath></defs>` +
+    `<path d="${grid}" fill="none" stroke="${p.outline}" opacity=".25" clip-path="url(#hero-frame)"/>` +
+    disc(p, 124, h / 2, 92, label, p.list, 53) +
+    `<g class="${c.hero.typing ? "reveal" : "enter"}">${copy}</g>` +
+    hanko(p, W - 62, h - 62, 36);
+  return svg(W, h, body, `${c.hero.greeting} ${name}`.trim(), c.motion);
 }
 
-function typing(lines: string[], x: number, p: Palette): [string, string] {
-  const t0 = 0.7;
-  const step = 0.05;
-  const chars = lines.map((l) => [...l]);
-  const n = chars.reduce((a, l) => a + l.length, 0);
-  const dur = t0 + n * step;
-  const starts = chars.map((_, li) => chars.slice(0, li).reduce((a, l) => a + l.length, 0));
-  const revealed = (li: number, k: number) => {
-    const m = Math.max(0, Math.min(chars[li].length, k - starts[li]));
-    return m ? textWidth(chars[li].slice(0, m).join(""), 19) + 2 : 0;
-  };
-  const ks = Array.from({ length: n + 1 }, (_, k) => k);
-  const times = ["0", ...ks.map((k) => ((t0 + k * step) / dur).toFixed(4))].join(";");
-  const smil = (attr: string, values: string[]) =>
-    `<animate attributeName="${attr}" values="${values.join(";")}" keyTimes="${times}" calcMode="discrete" dur="${dur.toFixed(2)}s" fill="freeze"/>`;
-  const out: string[] = [];
-  lines.forEach((line, li) => {
-    const y = 194 + li * 26;
-    const full = textWidth(line, 19) + 4;
-    const widths = ["0", ...ks.map((k) => revealed(li, k).toFixed(1))];
-    out.push(`<clipPath id="tc${li}"><rect x="${x - 2}" y="${y - 22}" width="${full}" height="30">${smil("width", widths)}</rect></clipPath>`);
-    out.push(`<g clip-path="url(#tc${li})">${txt(x, y, line, 19, p.onSurfaceVariant)}</g>`);
-  });
-  const last = lines.length - 1;
-  const pos = (k: number) => {
-    let li = chars.findIndex((_, i) => k <= starts[i] + chars[i].length);
-    if (li < 0) li = last;
-    return [x + revealed(li, k), 194 + li * 26];
-  };
-  const [fx, fy] = pos(n);
-  const moves = [pos(0), ...ks.map(pos)].map(([cx, cy]) => `${(cx - fx).toFixed(1)} ${cy - fy}`);
-  out.push(
-    `<rect x="${fx.toFixed(1)}" y="${fy - 17}" width="2.5" height="22" rx="1.25" fill="${p.primary}">` +
-      `<animateTransform attributeName="transform" type="translate" values="${moves.join(";")}" keyTimes="${times}" calcMode="discrete" dur="${dur.toFixed(2)}s" fill="freeze"/>` +
-      `<animate attributeName="opacity" values="1;0" calcMode="discrete" dur="1s" begin="${dur.toFixed(2)}s" repeatCount="indefinite"/>` +
-      `</rect>`,
-  );
-  return [out.join(""), ""];
-}
-
-// About
 export function about(ctx: Ctx) {
-  const { c, p, i } = ctx;
-  const row = 54;
-  const h = 92 + row * c.about.items.length;
-  const b = [`<rect width="${W}" height="${h}" rx="32" fill="${p.surfaceContainerLow}"/>`];
-  b.push(sectionTitle(28, 26, c.about.title, "favorite", ctx));
-  c.about.items.forEach((item, n) => {
-    const y = 86 + n * row;
-    const mid = y + (row - 8) / 2;
-    b.push(`<g class="up" style="animation-delay:${(0.15 + n * 0.1).toFixed(2)}s">`);
-    b.push(`<rect x="28" y="${y}" width="${W - 56}" height="${row - 8}" rx="16" fill="${p.surfaceContainerHigh}"/>`);
-    b.push(`<circle cx="54" cy="${mid}" r="15" fill="${p.secondaryContainer}"/>`);
-    b.push(icon(i, item.icon, 45, mid - 9, 18, p.onSecondaryContainer));
-    b.push(txt(82, mid + 6, fit(item.label, 17, W - 130, 500), 17, p.onSurface, { weight: 500 }));
-    b.push("</g>");
+  const { c, p } = ctx;
+  let y = 60;
+  const rows = c.about.items.map((item, n) => {
+    const lines = wrap(item.label, 16, INNER - 64);
+    const h = Math.max(40, 20 * lines.length + 20);
+    const body = rect(PAD, y, INNER, h, p.surface, undefined, 0) +
+      (n ? rect(PAD, y, INNER, 1, p.rowBorder, undefined, 0) : "") +
+      tile(ctx, item.icon, PAD + 8, y + 8, 24) +
+      lines.map((line, i) => txt(PAD + 44, y + 26 + i * 20, line, 16, p.onSurface)).join("");
+    y += h;
+    return body;
   });
-  return svg(W, h, b.join(""), c.about.title, c.motion);
+  const h = y + 20;
+  return svg(W, h, panel(p, W, h) + sectionTitle(ctx, c.about.title, "favorite") + `<g class="enter">${rows.join("")}</g>`, c.about.title, c.motion);
 }
 
-// Stack
 export function stack(ctx: Ctx) {
   const { c, p, i } = ctx;
-  let y = 86;
-  let d = 0.1;
-  const groups: string[] = [];
-  for (const group of c.stack.groups) {
-    if (group.title) groups.push(txt(28, y + 14, group.title.toUpperCase(), 12, p.onSurfaceVariant, { weight: 600, cls: "fade", delay: d, extra: ' letter-spacing="1.4"' }));
-    let x = 28;
-    let cy = group.title ? y + 26 : y;
-    for (const item of group.items) {
-      const [, w] = chip(i, p, 0, 0, item.label, { icon: item.icon });
-      if (x + w > W - 28) {
-        x = 28;
-        cy += 44;
+  let y = 60;
+  const rows = c.stack.groups.map((group, n) => {
+    const top = y;
+    const left = PAD + 12;
+    const width = INNER - 24;
+    const labels = wrap(group.title, 14, width, "headline");
+    const title = labels.map((line, index) => txt(left, top + 24 + index * 18, line, 14, p.onSurfaceVariant, { face: "headline" })).join("");
+    y += 12 + labels.length * 18 + (labels.length && group.items.length ? 6 : 0);
+    let x = left;
+    const chips = group.items.map((item) => {
+      const options = { glyph: item.icon, maxWidth: width };
+      const [, w] = chip(i, p, x, y, item.label, options);
+      if (x + w > left + width) {
+        x = left;
+        y += 28 + GAP;
       }
-      groups.push(chip(i, p, x, cy, item.label, { icon: item.icon, delay: d })[0]);
-      x += w + 8;
-      d += 0.05;
-    }
-    y = cy + 36 + 22;
-  }
-  const h = y + 6;
-  const b = [`<rect width="${W}" height="${h}" rx="32" fill="${p.surfaceContainerLow}"/>`];
-  b.push(sectionTitle(28, 26, c.stack.title, "code", ctx));
-  b.push(...groups);
-  return svg(W, h, b.join(""), c.stack.title, c.motion);
+      const [body] = chip(i, p, x, y, item.label, options);
+      x += w + GAP;
+      return body;
+    });
+    y += (chips.length ? 28 : 0) + 12;
+    return rect(PAD, top, INNER, y - top, p.surface, undefined, 0) +
+      (n ? rect(PAD, top, INNER, 1, p.rowBorder, undefined, 0) : "") + title + chips.join("");
+  });
+  const h = y + 20;
+  return svg(W, h, panel(p, W, h) + sectionTitle(ctx, c.stack.title, "code") + `<g class="enter">${rows.join("")}</g>`, c.stack.title, c.motion);
 }
 
-// Projects
 function pickIcon(repo: Repo) {
   const hay = ` ${repo.name} ${repo.text} ${repo.topics.join(" ")} `.toLowerCase().replace(/-/g, " ");
   for (const [keys, name] of ICON_RULES) if (keys.some((k) => hay.includes(k))) return name;
   return (repo.language && LANG_ICONS[repo.language]) || "code";
 }
 
-function repoTags(repo: Repo) {
-  const tags = repo.language ? [repo.language] : [];
-  const hay = `${repo.text} ${repo.topics.join(" ")}`.toLowerCase();
-  if (hay.includes("winui") && !tags.includes("WinUI 3")) tags.push("WinUI 3");
-  return tags;
+export function isFeatured(c: Config, repo: Repo) {
+  return c.projects.featured?.toLowerCase() === repo.name.toLowerCase();
 }
 
 export function projectList(c: Config, d: Data) {
-  if (c.projects.source === "manual") {
-    return c.projects.repos.map((n) => d.all.find((r) => r.name === n)).filter((r): r is Repo => !!r);
-  }
-  return d.pins;
+  const repos = c.projects.source === "manual"
+    ? c.projects.repos.flatMap((name) => {
+        const repo = d.all.find((r) => r.name.toLowerCase() === name.toLowerCase());
+        return repo ? [repo] : [];
+      })
+    : d.pins;
+  const featured = repos.find((repo) => isFeatured(c, repo));
+  return featured ? [featured, ...repos.filter((repo) => repo !== featured)] : repos;
 }
 
-export function projectView(c: Config, repo: Repo, index: number) {
+export function projectView(c: Config, repo: Repo) {
   const o = c.projects.overrides[repo.name] ?? {};
-  return {
-    title: repo.name,
-    text: o.text || repo.text || c.projects.empty,
-    icon: o.icon || pickIcon(repo),
-    shape: o.shape || CARD_SHAPES[index % CARD_SHAPES.length],
-    tags: repoTags(repo),
-  };
+  const tags = repo.language ? [repo.language] : [];
+  if (`${repo.text} ${repo.topics.join(" ")}`.toLowerCase().includes("winui") && !tags.includes("WinUI 3")) tags.push("WinUI 3");
+  return { title: repo.name, text: o.text || repo.text || c.projects.empty, icon: o.icon || pickIcon(repo), tags };
 }
 
-export function card(ctx: Ctx, repo: Repo, index: number) {
+const PROJECT_VIEWS = {
+  featured: { w: W, x: 206, titleY: 61, descY: 94, minHeight: 184 },
+  grid: { w: CARD_WIDTH, x: PAD, titleY: 83, descY: 109, minHeight: 180 },
+};
+
+function projectLayout(c: Config, repo: Repo) {
+  const featured = isFeatured(c, repo);
+  const view = projectView(c, repo);
+  const layout = PROJECT_VIEWS[featured ? "featured" : "grid"];
+  const lines = wrap(view.text, 14, layout.w - layout.x - PAD);
+  const h = Math.max(layout.minHeight, layout.descY + Math.max(0, lines.length - 1) * 20 + 63);
+  return { ...view, ...layout, featured, lines, h };
+}
+
+export function sharedProjectHeight(c: Config, repos: Repo[]) {
+  return Math.max(0, ...repos.filter((repo) => !isFeatured(c, repo)).map((repo) => projectLayout(c, repo).h));
+}
+
+export function card(ctx: Ctx, repo: Repo, gridHeight: number) {
   const { c, p, i } = ctx;
-  const w = 412;
-  const h = 232;
-  const d0 = 0.08 * index;
-  const v = projectView(c, repo, index);
-  const b = [`<rect width="${w}" height="${h}" rx="28" fill="${p.surfaceContainerHigh}"/>`];
-  b.push(pop(`<path class="spin" d="${shape(v.shape, 52, 52, 30)}" fill="${p.primaryContainer}"/>`, d0));
-  b.push(pop(icon(i, v.icon, 39, 39, 26, p.onPrimaryContainer), d0 + 0.08));
-  b.push(`<circle cx="${w - 40}" cy="40" r="18" fill="${p.surfaceContainerHighest}"/>`);
-  b.push(icon(i, "arrow_outward", w - 50, 30, 20, p.onSurfaceVariant));
-  const tx = 24;
-  const forkW = repo.fork ? textWidth(c.projects.fork, 12, 600) + 28 : 0;
-  const title = fit(v.title, 23, w - 48 - forkW, 650);
-  b.push(txt(tx, 116, title, 23, p.onSurface, { weight: 650, cls: "up", delay: d0 + 0.1 }));
-  if (repo.fork) {
-    const fw = textWidth(c.projects.fork, 12, 600) + 18;
-    const fx = tx + textWidth(title, 23, 650) + 10;
-    b.push(pop(
-      `<rect x="${fx.toFixed(1)}" y="98" width="${fw.toFixed(1)}" height="22" rx="11" fill="${p.tertiaryContainer}"/>` +
-        txt(fx + fw / 2, 113, c.projects.fork, 12, p.onTertiaryContainer, { weight: 600, anchor: "middle" }),
-      d0 + 0.25,
-    ));
+  const { w, x, titleY, descY, title, icon: glyph, tags, featured, lines, h: ownHeight } = projectLayout(c, repo);
+  const h = featured ? ownHeight : gridHeight;
+  const b = [panel(p, w, h, p.surface)];
+  if (featured) {
+    const cy = h / 2;
+    b.push(rect(9, 1, 6, h - 2, p.paper, undefined, 0));
+    b.push(disc(p, 110, cy, 68, icon(i, glyph, -15, -22, 30, p.panel), p.paper));
+  } else {
+    b.push(tile(ctx, glyph, PAD, 20, 34));
   }
-  wrap(v.text, 15, w - 48, 400, 2).forEach((line, n) => {
-    b.push(txt(tx, 142 + n * 21, line, 15, p.onSurfaceVariant, { cls: "up", delay: d0 + 0.18 + n * 0.05 }));
-  });
-  let x = tx;
-  v.tags.forEach((tag, n) => {
-    const [g, cw] = chip(i, p, x, 184, tag, { delay: d0 + 0.3 + n * 0.06, h: 28, size: 13, style: "tonal" });
-    b.push(g);
-    x += cw + 6;
-  });
-  const label = String(repo.stars);
-  const sw = textWidth(label, 14, 600);
-  b.push(pop(
-    icon(i, "star", w - 24 - sw - 22, 188, 19, p.primary) + txt(w - 24, 203, label, 14, p.onSurfaceVariant, { weight: 600, anchor: "end" }),
-    d0 + 0.4,
-  ));
-  return svg(w, h, b.join(""), v.title, c.motion);
+  b.push(icon(i, "arrow_outward", w - PAD - 18, 24, 18, p.onSurfaceVariant));
+  const titleSize = featured ? 28 : 20;
+  const fork = repo.fork ? ` · ${c.projects.fork}` : "";
+  const titleText = `${title}${fork}`;
+  b.push(txt(x, titleY, titleText, fitSize(titleText, titleSize, w - x - PAD - 24, "headline"), p.onSurface, { face: "headline" }));
+  lines.forEach((line, n) => b.push(txt(x, descY + n * 20, line, 14, p.onSurfaceVariant)));
+  const starText = String(repo.stars);
+  const starWidth = textWidth(starText, 14, "mono");
+  const footerY = h - 45;
+  const tagWidth = (w - x - PAD - starWidth - 32 - (tags.length - 1) * GAP) / Math.max(1, tags.length);
+  let tagX = x;
+  for (const tag of tags) {
+    const [body, tw] = chip(i, p, tagX, footerY, tag, { face: "mono", maxWidth: tagWidth });
+    b.push(body);
+    tagX += tw + GAP;
+  }
+  b.push(icon(i, "star", w - PAD - starWidth - 21, footerY + 6, 16, p.onSurfaceVariant));
+  b.push(txt(w - PAD, footerY + 19, starText, 14, p.onSurface, { face: "mono", anchor: "end" }));
+  return svg(w, h, b.join(""), title, c.motion);
 }
 
-// Stats
 export function stats(ctx: Ctx) {
-  const { c, d, p, i } = ctx;
+  const { c, d, p } = ctx;
   const s = c.stats;
-  const langs = s.showLanguages ? d.languages : [];
-  const total = langs.reduce((a, [, v]) => a + v, 0) || 1;
-  const legend: [number, number, string][] = [];
-  let x = 28;
-  let row = 0;
-  for (const [name, v] of langs) {
-    const label = `${name} ${((100 * v) / total).toFixed(1)}%`.replace(".0%", "%");
-    const lw = 15 + textWidth(label, 14, 500) + 18;
-    if (x + lw > W - 28) {
-      x = 28;
-      row++;
-    }
-    legend.push([x, row, label]);
-    x += lw;
-  }
-  const h = s.showLanguages && langs.length ? 400 + row * 26 : 310;
-  const b = [`<rect width="${W}" height="${h}" rx="32" fill="${p.surfaceContainerLow}"/>`];
-  b.push(sectionTitle(28, 26, s.title, "monitoring", ctx));
-  const tiles: [string, number, string, ShapeName][] = [
-    ["star", d.stars, s.stars, "cookie"],
-    ["commit", d.contributions, s.contributions, "clover"],
-    ["book_2", d.repos, s.repos, "sunny"],
-    ["group", d.followers, s.followers, "flower"],
-  ];
-  tiles.forEach(([ic, value, label, sh], n) => {
-    const tx = 28 + (n % 2) * 196;
-    const ty = 86 + Math.floor(n / 2) * 106;
-    b.push(`<g class="up" style="animation-delay:${(0.1 + n * 0.08).toFixed(2)}s">`);
-    b.push(`<rect x="${tx}" y="${ty}" width="184" height="96" rx="24" fill="${p.surfaceContainerHigh}"/>`);
-    b.push(`<path d="${shape(sh, tx + 34, ty + 34, 18)}" fill="${p.primaryContainer}"/>`);
-    b.push(icon(i, ic, tx + 24, ty + 24, 20, p.onPrimaryContainer));
-    b.push(txt(tx + 62, ty + 46, String(value), 30, p.onSurface, { weight: 700 }));
-    b.push(txt(tx + 20, ty + 78, fit(label, 14, 152, 500), 14, p.onSurfaceVariant, { weight: 500 }));
-    b.push("</g>");
-  });
-  const rx = 432;
-  b.push(txt(rx, 100, s.calendar, 14, p.onSurfaceVariant, { weight: 600, cls: "fade", delay: 0.1 }));
-  const gap = 6;
-  const cw = (W - 28 - rx - gap * 6) / 7;
-  const ch = 46;
-  [...(s.weekdays + "       ").slice(0, 7)].forEach((letter, n) => {
-    b.push(txt(rx + n * (cw + gap) + cw / 2, 124, letter, 12, p.onSurfaceVariant, { weight: 600, cls: "fade", delay: 0.15, anchor: "middle" }));
-  });
-  const base = p.surfaceContainerHighest;
-  const levels = [base, mix(base, p.primary, 0.4), mix(base, p.primary, 0.65), mix(base, p.primary, 0.85), p.primary];
-  const peak = Math.max(1, ...d.days.flat().map((x) => x?.c ?? 0));
-  d.days.forEach((wk, wi) => {
-    wk.forEach((day, di) => {
-      const x = rx + di * (cw + gap);
-      const y = 136 + wi * (ch + 6);
-      const delay = 0.2 + (wi * 7 + di) * 0.025;
-      if (!day) {
-        b.push(`<rect class="pop" style="animation-delay:${delay.toFixed(3)}s" x="${(x + 0.75).toFixed(1)}" y="${y + 0.75}" width="${(cw - 1.5).toFixed(1)}" height="${ch - 1.5}" rx="14" fill="none" stroke="${p.outlineVariant}" stroke-width="1.5" stroke-dasharray="4 4"/>`);
-        return;
-      }
-      const lvl = day.c === 0 ? 0 : Math.min(4, 1 + Math.floor((3 * day.c) / peak + 0.5));
-      const fg = lvl >= 3 ? p.onPrimary : p.onSurfaceVariant;
-      let cell = `<rect x="${x.toFixed(1)}" y="${y}" width="${cw.toFixed(1)}" height="${ch}" rx="14" fill="${levels[lvl]}"/>`;
-      if (day.today) cell += `<rect x="${(x - 3).toFixed(1)}" y="${y - 3}" width="${(cw + 6).toFixed(1)}" height="${ch + 6}" rx="17" fill="none" stroke="${p.primary}" stroke-width="2"/>`;
-      cell += txt(x + cw / 2, y + ch / 2 + 5, String(day.day), 14, fg, { weight: 600, anchor: "middle" });
-      b.push(`<g class="pop" style="animation-delay:${delay.toFixed(3)}s">${cell}</g>`);
-    });
-  });
-  if (s.showLanguages && langs.length) {
-    const ly = 322;
-    b.push(txt(28, ly, s.languages, 14, p.onSurfaceVariant, { weight: 600, cls: "fade", delay: 0.3 }));
-    const surf = p.surfaceContainerLow;
-    const colors = [p.primary, p.tertiary, p.secondary, mix(p.primary, surf, 0.45), mix(p.tertiary, surf, 0.45), mix(p.secondary, surf, 0.45), p.outline, p.outlineVariant];
-    const bw = W - 56;
-    const gaps = 4 * (langs.length - 1);
-    const widths = langs.map(([, v]) => Math.max(8, ((bw - gaps) * v) / total));
-    const k = (bw - gaps) / (widths.reduce((a, v) => a + v, 0) || 1);
-    let sx = 28;
-    const segs = widths.map((sw, n) => {
-      const r = `<rect x="${sx.toFixed(1)}" y="${ly + 12}" width="${(sw * k).toFixed(1)}" height="14" rx="7" fill="${colors[n % colors.length]}"/>`;
-      sx += sw * k + 4;
-      return r;
-    });
-    b.push(`<g class="grow" style="animation-delay:.4s">${segs.join("")}</g>`);
-    legend.forEach(([lx, lrow, label], n) => {
-      const ly2 = ly + 50 + lrow * 26;
-      b.push(pop(`<circle cx="${lx + 5}" cy="${ly2 - 5}" r="5" fill="${colors[n % colors.length]}"/>` + txt(lx + 15, ly2, label, 14, p.onSurfaceVariant, { weight: 500 }), 0.6 + n * 0.06, "fade"));
-    });
-  }
-  return svg(W, h, b.join(""), s.title, c.motion);
-}
-
-// Streak
-export function streak(ctx: Ctx) {
-  const { c, d, p, i } = ctx;
-  const s = c.streak;
-  const h = 214;
-  const b = [`<rect width="${W}" height="${h}" rx="32" fill="${p.surfaceContainerLow}"/>`];
-  b.push(sectionTitle(28, 26, s.title, "local_fire_department", ctx));
-  const tw = (W - 56 - 12) / 2;
-  const tiles: [number, string, ShapeName, string][] = [
-    [d.streak.current, s.current, "sunny", "local_fire_department"],
-    [d.streak.longest, s.longest, "flower", "trophy"],
-  ];
-  tiles.forEach(([value, label, sh, ic], n) => {
-    const tx = 28 + n * (tw + 12);
-    const ty = 86;
-    b.push(`<g class="up" style="animation-delay:${(0.1 + n * 0.1).toFixed(2)}s">`);
-    b.push(`<rect x="${tx}" y="${ty}" width="${tw}" height="100" rx="26" fill="${n ? p.surfaceContainerHigh : p.primaryContainer}"/>`);
-    b.push(pop(`<path class="${n ? "spin-r" : "spin"}" d="${shape(sh, tx + 52, ty + 50, 30)}" fill="${n ? p.secondaryContainer : p.primary}"/>`, 0.2 + n * 0.1));
-    b.push(icon(i, ic, tx + 38, ty + 36, 28, n ? p.onSecondaryContainer : p.onPrimary));
+  const tiles = [
+    ["star", d.stars, s.stars],
+    ["commit", d.contributions, s.contributions],
+    ["book_2", d.repos, s.repos],
+    ["group", d.followers, s.followers],
+  ] as const;
+  const tileWidth = 184;
+  const cardText = tiles.map(([, , label]) => wrap(label, 14, tileWidth - 24));
+  const tileHeight = Math.max(82, 66 + Math.max(...cardText.map((lines) => lines.length)) * 16);
+  const b: string[] = [];
+  tiles.forEach(([glyph, value], n) => {
+    const x = PAD + (n % 2) * (tileWidth + GAP);
+    const y = 60 + Math.floor(n / 2) * (tileHeight + GAP);
     const num = String(value);
-    const fg = n ? p.onSurface : p.onPrimaryContainer;
-    b.push(txt(tx + 100, ty + 56, num, 40, fg, { weight: 700 }));
-    b.push(txt(tx + 108 + textWidth(num, 40, 700), ty + 56, s.days, 16, fg, { weight: 600 }));
-    b.push(txt(tx + 100, ty + 80, fit(label, 15, tw - 120, 500), 15, n ? p.onSurfaceVariant : p.onPrimaryContainer, { weight: 500 }));
-    b.push("</g>");
+    b.push(rect(x, y, tileWidth, tileHeight, p.surface, p.rowBorder));
+    b.push(tile(ctx, glyph, x + 12, y + 12));
+    b.push(txt(x + 56, y + 37, num, fitSize(num, 28, tileWidth - 68, "mono"), p.onSurface, { face: "mono" }));
+    cardText[n].forEach((line, i) => b.push(txt(x + 12, y + 65 + i * 16, line, 14, p.onSurfaceVariant)));
   });
-  return svg(W, h, b.join(""), s.title, c.motion);
+  const rx = 424;
+  const calendarWidth = W - PAD - rx;
+  const cellWidth = (calendarWidth - 6 * GAP) / 7;
+  const cellHeight = 40;
+  const calendarTitle = wrap(s.calendar, 14, calendarWidth, "headline");
+  const titleHeight = calendarTitle.length * 18;
+  const cellY = 91 + titleHeight;
+  calendarTitle.forEach((line, n) => b.push(txt(rx, 72 + n * 18, line, 14, p.onSurfaceVariant, { face: "headline" })));
+  [...s.weekdays].slice(0, 7).forEach((letter, n) => {
+    b.push(txt(rx + n * (cellWidth + GAP) + cellWidth / 2, cellY - 9, letter, 12, p.onSurfaceVariant, { face: "mono", anchor: "middle" }));
+  });
+  const levels = [p.list, mix(p.list, p.primary, 0.22), mix(p.list, p.primary, 0.46), mix(p.list, p.primary, 0.82), p.primary];
+  const peak = Math.max(1, ...d.days.flat().map((day) => day?.c ?? 0));
+  d.days.forEach((week, row) => week.slice(0, 7).forEach((day, column) => {
+    const x = rx + column * (cellWidth + GAP);
+    const y = cellY + row * (cellHeight + GAP);
+    if (!day) {
+      b.push(rect(x, y, cellWidth, cellHeight, p.inset, p.rowBorder));
+      return;
+    }
+    const lvl = day.c === 0 ? 0 : Math.ceil((4 * day.c) / peak);
+    const fg = lvl >= 3 ? p.onPrimary : p.onSurface;
+    b.push(rect(x, y, cellWidth, cellHeight, levels[lvl], day.today ? p.onSurface : undefined));
+    b.push(txt(x + cellWidth / 2, y + 25, String(day.day), 14, fg, { face: "mono", anchor: "middle" }));
+  }));
+
+  let y = Math.max(60 + 2 * tileHeight + GAP, cellY + d.days.length * (cellHeight + GAP) - GAP) + 24;
+  const languages = s.showLanguages ? d.languages.filter(([, bytes]) => bytes > 0) : [];
+  if (languages.length) {
+    const title = wrap(s.languages, 14, INNER, "headline");
+    title.forEach((line, n) => b.push(txt(PAD, y + 10 + n * 18, line, 14, p.onSurfaceVariant, { face: "headline" })));
+    y += title.length * 18;
+    const total = languages.reduce((sum, [, bytes]) => sum + bytes, 0);
+    const available = INNER - (languages.length - 1) * 3;
+    const widths = languages.map(([, bytes]) => Math.max(3, (available * bytes) / total));
+    const scale = available / widths.reduce((sum, width) => sum + width, 0);
+    const colors = [p.paper, p.onSurfaceVariant, p.outline, p.accentHalo, p.rowBorder, p.hanko, p.onSurface];
+    let barX = PAD;
+    widths.forEach((width, n) => {
+      b.push(rect(barX, y, width * scale, 6, colors[n % colors.length], undefined, 3));
+      barX += width * scale + 3;
+    });
+    y += 25;
+    let x = PAD;
+    languages.forEach(([name, bytes], n) => {
+      const label = `${name} ${(100 * bytes / total).toFixed(1).replace(/\.0$/, "")}%`;
+      const size = fitSize(label, 12, INNER - 15, "mono");
+      const width = 15 + textWidth(label, size, "mono");
+      if (x + width > W - PAD) {
+        x = PAD;
+        y += 20;
+      }
+      b.push(rect(x, y - 8, 7, 7, colors[n % colors.length]));
+      b.push(txt(x + 13, y, label, size, p.onSurfaceVariant, { face: "mono" }));
+      x += width + 16;
+    });
+    y += 16;
+  }
+  return svg(W, y, panel(p, W, y) + sectionTitle(ctx, s.title, "monitoring") + `<g class="enter">${b.join("")}</g>`, s.title, c.motion);
 }
 
-// Socials
-function luminance(hex: string) {
-  const [r, g, b] = [0, 2, 4].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+export function streak(ctx: Ctx) {
+  const { c, d, p } = ctx;
+  const s = c.streak;
+  const w = (INNER - 12) / 2;
+  const labels = [s.current, s.longest].map((label) => wrap(label, 14, w - 100));
+  const tileHeight = Math.max(88, 66 + Math.max(...labels.map((lines) => lines.length)) * 18);
+  const tiles = [d.streak.current, d.streak.longest].map((value, n) => {
+    const x = PAD + n * (w + 12);
+    const y = 60;
+    const fg = n ? p.onSurface : p.panel;
+    const number = String(value);
+    const size = fitSize(number, 40, w - 150, "mono");
+    const unitX = x + 80 + textWidth(number, size, "mono");
+    const background = n
+      ? rect(x, y, w, tileHeight, p.surface, p.outline)
+      : rect(x + 3, y + 3, w, tileHeight, p.paperShadow) + rect(x, y, w, tileHeight, p.paper);
+    return background + (n ? tile(ctx, "trophy", x + 16, y + 18, 40) : hanko(p, x + 16, y + 18, 40)) +
+      txt(x + 72, y + 49, number, size, fg, { face: "mono" }) +
+      txt(unitX, y + 48, s.days, fitSize(s.days, 14, x + w - 16 - unitX), fg) +
+      labels[n].map((line, i) => txt(x + 72, y + 70 + 18 * i, line, 14, n ? p.onSurfaceVariant : fg)).join("");
+  });
+  const h = 60 + tileHeight + 24;
+  const body = panel(p, W, h) + sectionTitle(ctx, s.title, "local_fire_department") + `<g class="enter">${tiles.join("")}</g>`;
+  return svg(W, h, body, s.title, c.motion);
 }
 
-export function socialLabel(icons: Icons, item: Social) {
+function socialLabel(icons: Icons, item: Social) {
   if (item.icon.startsWith("brand:")) {
-    const b = icons.brand[item.icon.slice(6)];
-    if (b) return b.t;
+    const brand = icons.brand[item.icon.slice(6)];
+    if (brand) return brand.t;
   }
   try {
     return new URL(item.url).hostname.replace(/^www\./, "");
   } catch {
     return item.url;
   }
-}
-
-function socialColors(p: Palette, icons: Icons, item: Social, fill: Config["socials"]["fill"]) {
-  if (fill === "brand") {
-    const hex = item.icon.startsWith("brand:") ? icons.brand[item.icon.slice(6)]?.c : undefined;
-    if (hex) return { bg: `#${hex}`, fg: luminance(hex) > 0.45 ? "#1b1b1f" : "#ffffff", stroke: "" };
-    return { bg: p.primary, fg: p.onPrimary, stroke: "" };
-  }
-  if (fill === "filled") return { bg: p.primary, fg: p.onPrimary, stroke: "" };
-  if (fill === "outlined") return { bg: "none", fg: p.onSurfaceVariant, stroke: p.outline };
-  return { bg: p.secondaryContainer, fg: p.onSecondaryContainer, stroke: "" };
 }
 
 interface Piece {
@@ -420,96 +356,59 @@ interface Piece {
   title: string;
 }
 
-function socialPiece({ c, p, i }: Ctx, item: Social, n: number): Piece {
-  const st = c.socials;
-  const col = socialColors(p, i, item, st.fill);
-  const stroke = col.stroke ? ` stroke="${col.stroke}" stroke-width="1.5"` : "";
-  const delay = n * 0.06;
-  if (st.variant === "chip") {
-    const label = socialLabel(i, item);
-    const h = 48;
-    const w = 18 + 24 + 10 + textWidth(label, 16, 600) + 20;
-    const rx = st.shape === "soft" ? 16 : 24;
-    const body = pop(
-      `<rect x="1" y="1" width="${(w - 2).toFixed(1)}" height="${h - 2}" rx="${rx}" fill="${col.bg}"${stroke}/>` +
-        icon(i, item.icon, 18, 12, 24, col.fg) +
-        txt(52, 30, label, 16, col.fg, { weight: 600 }),
-      delay,
-    );
-    return { body, w, h, title: label };
+function socialPiece({ c, p, i }: Ctx, item: Social): Piece {
+  const title = socialLabel(i, item);
+  const filled = c.socials.fill === "filled";
+  const fg = filled ? p.onPrimary : p.onSurface;
+  const bg = filled ? p.primary : p.chip;
+  if (c.socials.variant === "icon") {
+    return { title, w: 40, h: 40, body: rect(.5, .5, 39, 39, bg, p.outline) + icon(i, item.icon, 10, 10, 20, fg) };
   }
-  const kind = st.shape ?? (n % 2 ? "cookie" : "cookie12");
-  const body =
-    `<path class="pop" style="animation-delay:${delay.toFixed(2)}s" d="${shape(kind, 28, 28, 25.5)}" fill="${col.bg}"${stroke}/>` +
-    pop(icon(i, item.icon, 15, 15, 26, col.fg), delay + 0.05);
-  return { body, w: 56, h: 56, title: item.url };
+  const [body, w] = chip(i, p, 0, 6, title, { glyph: item.icon, fg, bg, maxWidth: INNER });
+  const outline = c.socials.fill === "outlined" ? rect(.5, 6.5, w - 1, 27, "none", p.outline) : "";
+  return { title, w, h: 40, body: body + outline };
 }
 
-function buttonPiece({ p, i }: Ctx, btn: LinkButton, n: number): Piece {
-  const h = 56;
-  const size = 17;
-  const iw = btn.icon ? 32 : 0;
-  const w = 56 + iw + textWidth(btn.label, size, 600);
-  const [bg, fg] = btn.style === "filled" ? [p.primary, p.onPrimary] : [p.secondaryContainer, p.onSecondaryContainer];
-  let body = `<rect width="${w.toFixed(1)}" height="${h}" rx="28" fill="${bg}"/>`;
-  if (btn.icon) body += icon(i, btn.icon, 28, (h - 22) / 2, 22, fg);
-  body += txt(28 + iw, h / 2 + 6, btn.label, size, fg, { weight: 600 });
-  return { body: pop(body, n * 0.08), w, h, title: btn.label };
+function buttonPiece({ p, i }: Ctx, btn: LinkButton): Piece {
+  const filled = btn.style === "filled";
+  const [body, w] = chip(i, p, 0, 6, btn.label, {
+    glyph: btn.icon, fg: filled ? p.onPrimary : p.onSurface, bg: filled ? p.primary : p.chip, maxWidth: INNER,
+  });
+  return { title: btn.label, w, h: 40, body };
 }
 
-// Rows
-const PAD = 20;
-const GAP = 8;
-const CAP = 28;
-
-export function rowFits(pieces: { w: number }[]) {
-  return pieces.length > 0 && pieces.reduce((a, x) => a + x.w + GAP, 0) + CAP * 2 <= W;
-}
-
-function row(ctx: Ctx, prefix: string, pieces: Piece[], card: boolean) {
-  const { c, p } = ctx;
+function row({ c, p }: Ctx, prefix: string, pieces: Piece[], card: boolean) {
   const files: Record<string, string> = {};
-  if (!card || !rowFits(pieces)) {
-    pieces.forEach((x, n) => (files[`${prefix}-${n + 1}`] = svg(x.w, x.h, x.body, x.title, c.motion)));
+  const inner = pieces.reduce((width, piece) => width + piece.w + GAP, 0);
+  if (!pieces.length || !card || inner > INNER) {
+    pieces.forEach(({ w, h, body, title }, n) => (files[`${prefix}-${n + 1}`] = svg(w, h, body, title, c.motion)));
     return files;
   }
-  const h = Math.max(...pieces.map((x) => x.h)) + PAD * 2;
-  const cap = (W - pieces.reduce((a, x) => a + x.w + GAP, 0)) / 2;
-  const bg = p.surfaceContainerLow;
-  files[`${prefix}-l`] = svg(cap, h, `<rect width="${(cap + 40).toFixed(1)}" height="${h}" rx="32" fill="${bg}"/>`, "", c.motion);
-  files[`${prefix}-r`] = svg(cap, h, `<rect x="-40" width="${(cap + 40).toFixed(1)}" height="${h}" rx="32" fill="${bg}"/>`, "", c.motion);
-  pieces.forEach((x, n) => {
-    const w = x.w + GAP;
-    files[`${prefix}-${n + 1}`] = svg(w, h, `<rect width="${w + 1}" height="${h}" fill="${bg}"/><g transform="translate(${GAP / 2} ${(h - x.h) / 2})">${x.body}</g>`, x.title, c.motion);
+  const h = 56;
+  const cap = (W - inner) / 2;
+  files[`${prefix}-l`] = svg(cap, h, rect(0, 0, cap + 3, h, p.panel), "", false);
+  files[`${prefix}-r`] = svg(cap, h, rect(-3, 0, cap + 3, h, p.panel), "", false);
+  pieces.forEach(({ w, body, title }, n) => {
+    files[`${prefix}-${n + 1}`] = svg(w + GAP, h, rect(0, 0, w + GAP, h, p.panel, undefined, 0) +
+      `<g transform="translate(${GAP / 2} 8)">${body}</g>`, title, c.motion);
   });
   return files;
 }
 
 export function socials(ctx: Ctx) {
-  const c = ctx.c;
-  return row(ctx, "social", c.socials.items.map((s, n) => socialPiece(ctx, s, n)), !!c.socials.card);
+  return row(ctx, "social", ctx.c.socials.items.map((s) => socialPiece(ctx, s)), !!ctx.c.socials.card);
 }
 
 export function buttons(ctx: Ctx) {
-  const c = ctx.c;
-  return row(ctx, "button", c.buttons.items.map((b, n) => buttonPiece(ctx, b, n)), !!c.buttons.card);
+  return row(ctx, "button", ctx.c.buttons.items.map((b) => buttonPiece(ctx, b)), !!ctx.c.buttons.card);
 }
 
-export function wave({ c, p }: Ctx) {
-  const h = 28;
-  const amp = 5;
-  const length = 48;
-  const pts: string[] = [];
-  for (let x = 0; x <= W + length * 2; x += 4) pts.push(`${x} ${(h / 2 + amp * Math.sin((2 * Math.PI * x) / length)).toFixed(1)}`);
-  const body =
-    `<clipPath id="w"><rect x="0" y="0" width="${W}" height="${h}"/></clipPath><g clip-path="url(#w)">` +
-    `<path class="wave" d="M${pts.join(" L")}" fill="none" stroke="${p.primary}" stroke-width="5" stroke-linecap="round"/></g>`;
-  return svg(W, h, body, "divider", c.motion);
+export function wave({ p }: Ctx) {
+  return svg(W, 24, seigaiha(W, 24, p), "Divider", false);
 }
 
-export function credit({ p }: Ctx) {
+export function credit({ p, i }: Ctx) {
   const label = "Made with Expressive Profile";
-  const size = 12;
-  const w = textWidth(label, size, 500) + 4;
-  return svg(w, 18, txt(2, 13, label, size, p.onSurfaceVariant, { weight: 500, extra: ' opacity=".7"' }), label, false);
+  const [body, w] = chip(i, p, 0, 0, label, { bg: p.panel, fg: p.onSurfaceVariant });
+  return svg(w, 28, body, label, false);
 }

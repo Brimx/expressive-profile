@@ -1,7 +1,6 @@
-import { hexFromArgb, sourceColorFromImage } from "@material/material-color-utilities";
 import { AnimatePresence, motion, Reorder, useDragControls } from "motion/react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { projectList } from "../render/blocks";
+import { isFeatured, projectList } from "../render/blocks";
 import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
 import { BLOCKS, defaults, palette, render, REPO_URL, slug, usedIcons, type BlockId, type Config, type Data, type Lang, type ShapeName } from "../render";
 import { buildZip, DEMO, hasIcon, LoadError, loadAllIcons, loadProfile, profileFiles, store } from "./data";
@@ -10,7 +9,6 @@ import { SheetBody, type SheetId } from "./editors";
 import { DICTS, type Dict } from "./i18n";
 import { bouncy, Button, Glyph, IconButton, Morph, spring, useCycle } from "./ui";
 
-type Theme = "system" | "light" | "dark";
 const DEMO_LOGIN = "nova";
 const CYCLE: ShapeName[] = ["cookie", "clover", "sunny", "flower", "gem", "soft", "cookie12"];
 
@@ -41,7 +39,8 @@ function migrate(c: Config | null, lang: Lang): Config {
   return {
     ...base,
     ...c,
-    hero: { ...base.hero, ...c.hero },
+    scheme: "sala",
+    hero: { ...base.hero, ...c.hero, avatarShape: "disc" },
     about: { ...base.about, ...c.about },
     stack: { ...base.stack, ...c.stack },
     projects: { ...base.projects, ...c.projects },
@@ -103,13 +102,10 @@ function remixFrom(theirs: Config, lang: Lang, login: string): Config {
   const base = defaults(login, lang);
   return {
     ...base,
-    seed: theirs.seed ?? base.seed,
-    seedFromAvatar: false,
-    scheme: theirs.scheme ?? base.scheme,
     motion: theirs.motion ?? base.motion,
     order: theirs.order ?? base.order,
     hidden: theirs.hidden ?? base.hidden,
-    hero: { ...base.hero, avatarShape: theirs.hero?.avatarShape ?? base.hero.avatarShape, typing: theirs.hero?.typing ?? base.hero.typing },
+    hero: { ...base.hero, typing: theirs.hero?.typing ?? base.hero.typing },
   };
 }
 
@@ -133,17 +129,6 @@ function useBlobUrls(files: Record<string, string>) {
   }, [files]);
 }
 
-function useDark(theme: Theme) {
-  const [sys, setSys] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
-  useEffect(() => {
-    const m = matchMedia("(prefers-color-scheme: dark)");
-    const on = () => setSys(m.matches);
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-  return theme === "system" ? sys : theme === "dark";
-}
-
 function useWide() {
   const [wide, setWide] = useState(() => innerWidth >= 1100);
   useEffect(() => {
@@ -163,13 +148,10 @@ export default function App() {
   const [shared] = useState(sharedFromHash);
   const [from] = useState(() => new URLSearchParams(location.search).get("from"));
   const [config, setConfig] = useState<Config>(() => migrate(shared ?? read<Config | null>("ep:config", null), lang));
-  const [theme, setTheme] = useState<Theme>(() => read<Theme>("ep:theme", "system"));
-  const dark = useDark(theme);
   const wide = useWide();
   const [data, setData] = useState<Data>(DEMO);
   const [exact, setExact] = useState(false);
   const [avatar, setAvatar] = useState<string | null>(null);
-  const [avatarSeed, setAvatarSeed] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [input, setInput] = useState(config.login === DEMO_LOGIN ? "" : config.login);
   const [sheet, setSheet] = useState<SheetId | null>(null);
@@ -183,7 +165,6 @@ export default function App() {
   const set = useCallback((fn: (c: Config) => Config) => setConfig(fn), []);
 
   useEffect(() => write("ep:config", config), [config]);
-  useEffect(() => write("ep:theme", theme), [theme]);
   useEffect(() => {
     write("ep:lang", lang);
     document.documentElement.lang = lang;
@@ -199,13 +180,13 @@ export default function App() {
     if (usedIcons(config, data).some((n) => !hasIcon(n))) loadAllIcons().then(() => setIconsTick((x) => x + 1));
   }, [config, data]);
 
-  const p = useMemo(() => palette(config.seed, config.scheme, dark), [config.seed, config.scheme, dark]);
   useEffect(() => {
     const root = document.documentElement;
+    const p = palette("", "sala", true);
     for (const [k, v] of Object.entries(p)) root.style.setProperty(`--${kebab(k)}`, v);
-    root.style.colorScheme = dark ? "dark" : "light";
-    root.dataset.theme = dark ? "dark" : "light";
-  }, [p, dark]);
+    root.style.colorScheme = "dark";
+    root.dataset.theme = "dark";
+  }, []);
 
   const load = useCallback(
     async (login: string) => {
@@ -249,21 +230,6 @@ export default function App() {
     setToast(t.copied);
   };
 
-  const fromImage = async (f: File) => {
-    const url = URL.createObjectURL(f);
-    try {
-      const img = new Image();
-      img.src = url;
-      await img.decode();
-      const argb = await sourceColorFromImage(img);
-      setConfig((c) => ({ ...c, seed: hexFromArgb(argb).toUpperCase(), seedFromAvatar: false }));
-    } catch {
-      setToast(t.failed);
-    } finally {
-      URL.revokeObjectURL(url);
-    }
-  };
-
   const leaveLanding = (next: Config) => {
     history.replaceState(null, "", location.pathname);
     setConfig(next);
@@ -273,17 +239,6 @@ export default function App() {
     setLanding(false);
     setTimeout(() => field.current?.focus(), 400);
   };
-
-  useEffect(() => {
-    if (!avatar) return setAvatarSeed(null);
-    const img = new Image();
-    img.src = avatar;
-    img.decode().then(() => sourceColorFromImage(img)).then((argb) => setAvatarSeed(hexFromArgb(argb).toUpperCase())).catch(() => setAvatarSeed(null));
-  }, [avatar]);
-
-  useEffect(() => {
-    if (avatarSeed && config.seedFromAvatar && config.seed !== avatarSeed) setConfig((c) => ({ ...c, seed: avatarSeed }));
-  }, [avatarSeed, config.seedFromAvatar]);
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -303,10 +258,10 @@ export default function App() {
   };
 
   const deferred = useDeferredValue(config);
-  const files = useMemo(() => render(deferred, data, store, avatar, [dark ? "dark" : "light"]), [deferred, data, avatar, dark, iconsTick]);
+  const files = useMemo(() => render(deferred, data, store, avatar), [deferred, data, avatar, iconsTick]);
   const urls = useBlobUrls(files);
-  const src = (name: string) => urls[`assets/${name}-${dark ? "dark" : "light"}.svg`];
-  const attr = (name: string, key: string) => Number(new RegExp(`${key}="([0-9.]+)"`).exec(files[`assets/${name}-${dark ? "dark" : "light"}.svg`] ?? "")?.[1] ?? 0);
+  const src = (name: string) => urls[`assets/${name}.svg`];
+  const attr = (name: string, key: string) => Number(new RegExp(`${key}="([0-9.]+)"`).exec(files[`assets/${name}.svg`] ?? "")?.[1] ?? 0);
   const width = (name: string) => attr(name, "width");
   const ratio = (name: string) => attr(name, "height") / (attr(name, "width") || 1);
   const body = useRef<HTMLDivElement>(null);
@@ -350,7 +305,6 @@ export default function App() {
         <Landing
           login={from}
           t={t}
-          dark={dark}
           lang={lang}
           onRemix={(theirs) => {
             leaveLanding(remixFrom(theirs, lang, DEMO_LOGIN));
@@ -398,11 +352,6 @@ export default function App() {
               </motion.span>
             </AnimatePresence>
           </motion.button>
-          <IconButton
-            icon={theme === "dark" ? "dark_mode" : theme === "light" ? "light_mode" : "contrast"}
-            title={`${t.theme}: ${t[theme]}`}
-            onClick={() => setTheme(theme === "system" ? (dark ? "light" : "dark") : theme === "dark" ? "light" : "system")}
-          />
           <Button icon="download" onClick={download}>{t.download}</Button>
         </div>
       </header>
@@ -418,7 +367,7 @@ export default function App() {
             )}
           </AnimatePresence>
 
-          <div className={`paper${dark ? " dark" : ""}`}>
+          <div className="paper dark">
             <div className="paper-head">
               <Glyph name="book_2" size={16} />
               <span>{config.login} / README.md</span>
@@ -465,7 +414,7 @@ export default function App() {
       <AnimatePresence>
         {sheet && (
           <Sheet key="sheet" wide={wide} title={sheet === "style" ? t.style : t.blocks[sheet]} onClose={() => setSheet(null)} t={t}>
-            <SheetBody key={sheet} id={sheet} c={config} set={set} t={t} d={data} avatarSeed={avatarSeed} onReset={reset} onImage={fromImage} />
+            <SheetBody key={sheet} id={sheet} c={config} set={set} t={t} d={data} onReset={reset} />
           </Sheet>
         )}
       </AnimatePresence>
@@ -557,7 +506,8 @@ function BlockView({ id, config, data, src, size, fill, ratio }: { id: BlockId; 
     return (
       <div className="cards">
         {repos.map((r) => (
-          <img draggable={false} key={r.name} src={src(`project-${slug(r.name)}`)} alt={r.name} style={{ aspectRatio: 1 / (ratio(`project-${slug(r.name)}`) || 1) }} />
+          <img draggable={false} key={r.name} src={src(`project-${slug(r.name)}`)} alt={r.name}
+            style={{ aspectRatio: 1 / (ratio(`project-${slug(r.name)}`) || 1), gridColumn: isFeatured(config, r) ? "1 / -1" : undefined }} />
         ))}
       </div>
     );
@@ -783,7 +733,7 @@ function ZipSteps({ t, login, onAgain }: { t: Dict; login: string; onAgain: () =
   );
 }
 
-function Landing({ login, t, dark, lang, onRemix, onScratch }: { login: string; t: Dict; dark: boolean; lang: Lang; onRemix: (c: Config) => void; onScratch: () => void }) {
+function Landing({ login, t, lang, onRemix, onScratch }: { login: string; t: Dict; lang: Lang; onRemix: (c: Config) => void; onScratch: () => void }) {
   const [theirs, setTheirs] = useState<Config | null>(null);
   const [missing, setMissing] = useState(false);
   const [view, setView] = useState<{ data: Data; avatar: string | null } | null>(null);
@@ -797,10 +747,9 @@ function Landing({ login, t, dark, lang, onRemix, onScratch }: { login: string; 
   }, [login]);
   const hero = useMemo(() => {
     if (!theirs) return null;
-    const theme = dark ? "dark" : "light";
-    const svg = render(theirs, view?.data ?? DEMO, store, view?.avatar ?? null, [theme])[`assets/hero-${theme}.svg`];
+    const svg = render(theirs, view?.data ?? DEMO, store, view?.avatar ?? null)["assets/hero.svg"];
     return URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
-  }, [theirs, view, dark]);
+  }, [theirs, view]);
   useEffect(() => () => {
     if (hero) URL.revokeObjectURL(hero);
   }, [hero]);

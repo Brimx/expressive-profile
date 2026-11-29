@@ -1,4 +1,4 @@
-import { about, AUTO_ICONS, buttons, card, credit, hero, projectList, projectView, SITE_URL, socials, stack, stats, streak, wave } from "./blocks";
+import { about, AUTO_ICONS, buttons, card, credit, hero, isFeatured, projectList, projectView, REPO_URL, sharedProjectHeight, socials, stack, stats, streak, W, wave } from "./blocks";
 import { esc } from "./kit";
 import { palette } from "./palette";
 import type { BlockId, Config, Data, Icons, Lang } from "./types";
@@ -15,9 +15,8 @@ export function defaults(login: string, lang: Lang): Config {
   return {
     version: 1,
     login,
-    seed: "#FF5CA8",
-    seedFromAvatar: true,
-    scheme: "tonalSpot",
+    seed: "#4F8BFF",
+    scheme: "sala",
     motion: true,
     iconFill: true,
     order: [...BLOCKS],
@@ -27,7 +26,7 @@ export function defaults(login: string, lang: Lang): Config {
       name: "",
       subtitle: ru ? "Делаю интерфейсы и небольшие полезные утилиты." : "I build interfaces and small useful tools.",
       typing: true,
-      avatarShape: "cookie12",
+      avatarShape: "disc",
       chips: [
         { icon: "location_on", label: ru ? "Земля" : "Earth" },
         { icon: "code", label: "TypeScript · Python" },
@@ -38,7 +37,7 @@ export function defaults(login: string, lang: Lang): Config {
       items: [
         { icon: "person", label: ru ? "Разработчик и дизайнер" : "Developer and designer" },
         { icon: "code", label: ru ? "В основном фронтенд" : "Mostly frontend" },
-        { icon: "palette", label: ru ? "Люблю Material Design" : "Into Material Design" },
+        { icon: "palette", label: ru ? "Люблю дизайн интерфейсов" : "Into interface design" },
       ],
     },
     stack: {
@@ -125,7 +124,7 @@ export function usedIcons(c: Config, d: Data) {
   names.add("local_fire_department");
   names.add("trophy");
   for (const o of Object.values(c.projects.overrides)) if (o.icon) names.add(o.icon);
-  projectList(c, d).forEach((r, n) => names.add(projectView(c, r, n).icon));
+  for (const repo of projectList(c, d)) names.add(projectView(c, repo).icon);
   return [...names].filter(Boolean);
 }
 
@@ -155,47 +154,42 @@ export function withFill(icons: Icons): Icons {
   return hit;
 }
 
-export function render(c: Config, d: Data, all: Icons, avatar: string | null, themes: ("light" | "dark")[] = ["light", "dark"]) {
+export function render(c: Config, d: Data, all: Icons, avatar: string | null) {
   const icons = c.iconFill === false ? all : withFill(all);
   const files: Record<string, string> = {};
   const repos = projectList(c, d);
-  for (const theme of themes) {
-    const p = palette(c.seed, c.scheme, theme === "dark");
-    const ctx = { c, d, p, i: icons };
-    const put = (name: string, svg: string) => (files[`assets/${name}-${theme}.svg`] = svg);
-    put("hero", hero(ctx, avatar));
-    put("about", about(ctx));
-    put("stack", stack(ctx));
-    put("stats", stats(ctx));
-    put("wave", wave(ctx));
-    put("streak", streak(ctx));
-    for (const [name, svg] of Object.entries(socials(ctx))) put(name, svg);
-    for (const [name, svg] of Object.entries(buttons(ctx))) put(name, svg);
-    put("credit", credit(ctx));
-    repos.forEach((r, n) => put(`project-${slug(r.name)}`, card(ctx, r, n)));
-  }
+  const ctx = { c, d, p: palette(c.seed, "sala", true), i: icons };
+  const put = (name: string, svg: string) => (files[`assets/${name}.svg`] = svg);
+  put("hero", hero(ctx, avatar));
+  put("about", about(ctx));
+  put("stack", stack(ctx));
+  put("stats", stats(ctx));
+  put("wave", wave(ctx));
+  put("streak", streak(ctx));
+  for (const [name, svg] of Object.entries(socials(ctx))) put(name, svg);
+  for (const [name, svg] of Object.entries(buttons(ctx))) put(name, svg);
+  put("credit", credit(ctx));
+  const gridHeight = sharedProjectHeight(c, repos);
+  for (const repo of repos) put(`project-${slug(repo.name)}`, card(ctx, repo, gridHeight));
   return files;
 }
 
 // Readme
-function linkRow(files: Record<string, string>, prefix: string, links: { url: string; alt: string }[], loose: string, sep: string) {
-  const width = (name: string) => Number(/width="([\d.]+)"/.exec(files[`assets/${name}-light.svg`] ?? "")?.[1] ?? 0);
-  if (files[`assets/${prefix}-l-light.svg`]) {
-    const pct = (name: string) => `${(Math.floor((width(name) / 840) * 100000) / 1000).toFixed(3)}%`;
+function linkRow(files: Record<string, string>, prefix: string, links: { url: string; alt: string }[], sep: string) {
+  const width = (name: string) => Number(/width="([\d.]+)"/.exec(files[`assets/${name}.svg`] ?? "")?.[1] ?? 0);
+  if (files[`assets/${prefix}-l.svg`]) {
+    const pct = (name: string) => `${(Math.floor((width(name) / W) * 100000) / 1000).toFixed(3)}%`;
     return (
-      pic(`${prefix}-l`, "", pct(`${prefix}-l`)) +
-      links.map((l, n) => `<a href="${esc(l.url)}">${pic(`${prefix}-${n + 1}`, l.alt, pct(`${prefix}-${n + 1}`))}</a>`).join("") +
-      pic(`${prefix}-r`, "", pct(`${prefix}-r`))
+      image(`${prefix}-l`, "", pct(`${prefix}-l`)) +
+      links.map((l, n) => `<a href="${esc(l.url)}">${image(`${prefix}-${n + 1}`, l.alt, pct(`${prefix}-${n + 1}`))}</a>`).join("") +
+      image(`${prefix}-r`, "", pct(`${prefix}-r`))
     );
   }
-  return links.map((l, n) => `<a href="${esc(l.url)}">${pic(`${prefix}-${n + 1}`, l.alt, loose)}</a>`).join(sep);
+  return links.map((l, n) => `<a href="${esc(l.url)}">${image(`${prefix}-${n + 1}`, l.alt, String(width(`${prefix}-${n + 1}`)))}</a>`).join(sep);
 }
 
-function pic(name: string, alt: string, width = "100%") {
-  return (
-    `<picture><source media="(prefers-color-scheme: dark)" srcset="assets/${name}-dark.svg">` +
-    `<img src="assets/${name}-light.svg" width="${width}" alt="${esc(alt)}"></picture>`
-  );
+function image(name: string, alt: string, width?: string) {
+  return `<img src="assets/${name}.svg"${width ? ` width="${width}"` : ""} alt="${esc(alt)}">`;
 }
 
 export function readme(c: Config, d: Data, files: Record<string, string>) {
@@ -203,25 +197,26 @@ export function readme(c: Config, d: Data, files: Record<string, string>) {
   const parts: string[] = [];
   for (const id of c.order) {
     if (c.hidden.includes(id)) continue;
-    if (id === "hero") parts.push(pic("hero", `${c.hero.greeting} ${c.hero.name || c.login}`));
-    if (id === "about") parts.push(pic("about", c.about.title));
-    if (id === "stack") parts.push(pic("stack", c.stack.title));
-    if (id === "stats") parts.push(pic("stats", c.stats.title));
-    if (id === "wave") parts.push(pic("wave", ""));
-    if (id === "streak") parts.push(pic("streak", c.streak.title));
+    if (id === "hero") parts.push(image("hero", `${c.hero.greeting} ${c.hero.name || c.login}`.trim(), "100%"));
+    if (id === "about" || id === "stack" || id === "stats" || id === "streak") parts.push(image(id, c[id].title, "100%"));
+    if (id === "wave") parts.push(image("wave", "", "100%"));
     if (id === "socials" && c.socials.items.length) {
       const links = c.socials.items.map((s) => ({ url: s.url, alt: s.icon.replace("brand:", "") }));
-      parts.push(linkRow(files, "social", links, c.socials.variant === "chip" ? "auto" : "56", "&nbsp;"));
+      parts.push(linkRow(files, "social", links, " &nbsp; "));
     }
     if (id === "projects") {
-      const cards = repos.map((r) => `<a href="${esc(r.url)}">${pic(`project-${slug(r.name)}`, r.name, "49%")}</a>`);
-      for (let n = 0; n < cards.length; n += 2) parts.push(cards.slice(n, n + 2).join("&nbsp;"));
+      const projectLink = (r: (typeof repos)[number], width: string) =>
+        `<a href="${esc(r.url)}">${image(`project-${slug(r.name)}`, r.name, width)}</a>`;
+      const featured = repos[0] && isFeatured(c, repos[0]);
+      if (featured) parts.push(projectLink(repos[0], "100%"));
+      const cards = repos.slice(featured ? 1 : 0).map((r) => projectLink(r, "49%"));
+      for (let n = 0; n < cards.length; n += 2) parts.push(cards.slice(n, n + 2).join(" "));
     }
     if (id === "buttons" && c.buttons.items.length) {
       const links = c.buttons.items.map((b) => ({ url: buttonUrl(c, b.url), alt: b.label }));
-      parts.push(linkRow(files, "button", links, "auto", "&nbsp;&nbsp;"));
+      parts.push(linkRow(files, "button", links, " &nbsp; "));
     }
   }
-  parts.push(`<a href="${SITE_URL}?from=${encodeURIComponent(c.login)}">${pic("credit", "Made with Expressive Profile", "auto")}</a>`);
+  parts.push(`<a href="${REPO_URL}">${image("credit", "Made with Expressive Profile", "27%")}</a>`);
   return '<div align="center">\n\n' + parts.join("\n\n") + "\n\n</div>\n";
 }

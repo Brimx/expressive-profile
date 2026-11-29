@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import core from "../render/core-icons.json";
 import { readme, render, streakOf, type Config, type Data, type Day, type Icons, type Repo } from "../render";
@@ -94,19 +95,13 @@ async function fetchData(login: string): Promise<Data> {
 
 async function avatar(login: string) {
   try {
-    const r = await fetch(`https://github.com/${login}.png?size=320`);
+    const r = await fetch(`https://github.com/${encodeURIComponent(login)}.png?size=320`);
     if (!r.ok) return null;
     const type = r.headers.get("content-type") || "image/png";
     return `data:${type};base64,${Buffer.from(await r.arrayBuffer()).toString("base64")}`;
   } catch {
     return null;
   }
-}
-
-function hash(s: string) {
-  let h = 0;
-  for (let n = 0; n < s.length; n++) h = (h * 31 + s.charCodeAt(n)) | 0;
-  return (h >>> 0).toString(16);
 }
 
 // Main
@@ -123,22 +118,32 @@ async function main() {
   const cached = existsSync(cacheFile) ? JSON.parse(readFileSync(cacheFile, "utf8")) : null;
   const data = await fetchData(config.login);
   const ava = await avatar(config.login);
-  const { days, ...rest } = data;
-  const day = new Date().toISOString().slice(0, 10);
-  const key = hash(JSON.stringify({ rest, day, avatar: ava ? hash(ava) : null, config }));
-  if (process.env.GITHUB_EVENT_NAME === "schedule" && cached?.key === key) {
+  const files = render(config, data, icons, ava);
+  const markdown = readme(config, data, files);
+  const names = Object.keys(files);
+  const key = createHash("sha256").update(JSON.stringify({ data, files, markdown })).digest("hex");
+  const previousReadme = existsSync("README.md") ? readFileSync("README.md", "utf8") : "";
+  if (process.env.GITHUB_EVENT_NAME === "schedule" && cached?.key === key && previousReadme === markdown && names.every(existsSync)) {
     console.log("no changes");
     return;
   }
-  writeFileSync(cacheFile, JSON.stringify({ key, ...data }, null, 1));
-  const files = render(config, data, icons, ava);
-  mkdirSync("assets", { recursive: true });
-  for (const f of readdirSync("assets")) if (f.endsWith(".svg") && !files[`assets/${f}`]) unlinkSync(`assets/${f}`);
+  // Only delete known generated files. Profiles may keep custom SVGs beside them.
+  const generatedName = /^assets\/(?:hero|about|stack|stats|wave|streak|credit|(?:social|button)-(?:\d+|[lr])|project-[a-z0-9-]+)(?:-(?:dark|light))?\.svg$/;
+  const oldNames: string[] = cached?.assets ?? [];
+  for (const [, path] of previousReadme.matchAll(/src(?:set)?="(assets\/[^"]+)"/g)) oldNames.push(path);
+  if (!cached?.assets && existsSync("assets")) {
+    const legacy = readdirSync("assets").filter((name) => /-(?:dark|light)\.svg$/.test(name));
+    oldNames.push(...legacy.map((name) => `assets/${name}`));
+  }
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, content);
   }
-  writeFileSync("README.md", readme(config, data, files));
+  writeFileSync("README.md", markdown);
+  for (const path of new Set(oldNames)) {
+    if (!Object.hasOwn(files, path) && generatedName.test(path)) rmSync(path, { force: true });
+  }
+  writeFileSync(cacheFile, JSON.stringify({ key, assets: names, ...data }, null, 1));
   console.log("done");
 }
 

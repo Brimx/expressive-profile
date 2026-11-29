@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, readdirSync, mkdirSync, copyFileSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as si from "simple-icons";
@@ -11,15 +11,18 @@ mkdirSync(pub, { recursive: true });
 
 // Fonts
 const fonts = {
-  FONT: readFileSync(join(root, "fonts/GoogleSansFlex-subset.woff2")).toString("base64"),
-  FONT_CYR: readFileSync(join(root, "fonts/RobotoFlex-cyrillic.woff2")).toString("base64"),
+  notch: "StackSansNotch-Bold",
+  headline: "StackSansHeadline-SemiBold",
+  body: "StackSansText-Regular",
+  mono: "ProfileMono-Regular",
 };
 writeFileSync(
   join(src, "fontdata.ts"),
-  Object.entries(fonts).map(([k, v]) => `export const ${k} = "${v}";`).join("\n") + "\n",
+  "export const fontData = {\n" + Object.entries(fonts).map(([role, file]) => {
+    const data = readFileSync(join(root, "fonts", `${file}.woff2`)).toString("base64");
+    return `  ${role}: "${data}",`;
+  }).join("\n") + "\n};\n",
 );
-copyFileSync(join(root, "fonts/GoogleSansFlex-subset.woff2"), join(pub, "gsf.woff2"));
-copyFileSync(join(root, "fonts/RobotoFlex-cyrillic.woff2"), join(pub, "rf-cyr.woff2"));
 
 // Symbols
 const symbols = {};

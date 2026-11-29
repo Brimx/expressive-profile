@@ -1,6 +1,6 @@
 import { animate, AnimatePresence, motion, Reorder, useDragControls } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { radii, radiiPath, SHAPE_NAMES } from "../render/kit";
+import { radii, radiiPath } from "../render/kit";
 import type { Item, ShapeName } from "../render";
 import { hasIcon, loadAllIcons, store } from "./data";
 import type { Dict } from "./i18n";
@@ -134,32 +134,6 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
           {v === value && <motion.span layoutId={`seg-${id}`} className="seg-bg" transition={spring} />}
           <span className="seg-label">{label}</span>
         </button>
-      ))}
-    </div>
-  );
-}
-
-export function ShapePicker({ value, onChange, allowAuto, autoLabel }: { value?: ShapeName; onChange: (v?: ShapeName) => void; allowAuto?: boolean; autoLabel?: string }) {
-  return (
-    <div className="shapes">
-      {allowAuto && (
-        <button type="button" className={`shape-opt auto${!value ? " on" : ""}`} onClick={() => onChange(undefined)}>
-          {autoLabel}
-        </button>
-      )}
-      {SHAPE_NAMES.map((s) => (
-        <motion.button
-          key={s}
-          type="button"
-          title={s}
-          className={`shape-opt${value === s ? " on" : ""}`}
-          onClick={() => onChange(s)}
-          whileTap={{ scale: 0.85 }}
-          whileHover={{ rotate: 30 }}
-          transition={bouncy}
-        >
-          <Morph shape={s} size={28} />
-        </motion.button>
       ))}
     </div>
   );
