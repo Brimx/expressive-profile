@@ -189,7 +189,8 @@ function linkRow(files: Record<string, string>, prefix: string, links: { url: st
 }
 
 function image(name: string, alt: string, width?: string) {
-  return `<img src="assets/${name}.svg"${width ? ` width="${width}"` : ""} alt="${esc(alt)}">`;
+  const src = `assets/${name}.svg`;
+  return `<picture><source srcset="${src}"><img src="${src}"${width ? ` width="${width}"` : ""} alt="${esc(alt)}"></picture>`;
 }
 
 function file(path: string, alt: string, width?: string) {
