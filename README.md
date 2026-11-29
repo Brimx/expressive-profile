@@ -29,7 +29,7 @@ The first workflow run replaces the preview data with live GitHub data. Schedule
 
 To change the profile later, edit `profile.json` in the repository or set it up again on the site and upload the new `profile.json`.
 
-Set `"scheme": "sala"` in `profile.json`. Under `projects`, select `"source": "manual"` and list the repository names in `repos`, or use `"source": "pinned"`. Set `projects.featured` to a repository name from that selection (for example, `"Melomaniac"`) to move it to the first, full-width row. Older profiles also render in Sala.
+Set `"scheme": "sala"` in `profile.json`. Under `projects`, select `"source": "manual"` and list the repository names in `repos`, or use `"source": "pinned"`. Set `projects.featured` to a repository name from that selection (for example, `"Melomaniac"`) to move it to the first, full-width row. Set `projects.featuredImage` to a repository-relative screenshot (for example, `"assets/melomaniac-playback.webp"`) to show it under the featured project. Older profiles also render in Sala.
 
 ## Action
 
@@ -46,6 +46,7 @@ on:
     paths:
       - profile.json
       - .profile/icons.json
+      - .github/workflows/expressive-profile.yml
 
 permissions:
   contents: write
@@ -55,7 +56,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: Brimx/expressive-profile@melomaniac
+      - uses: Brimx/expressive-profile@sala-v1
         with:
           token: ${{ secrets.PROFILE_TOKEN || github.token }}
 ```
@@ -96,6 +97,7 @@ The `proxy` folder contains the sign-in proxy deployed on Vercel. It forwards tw
 
 The code is under the [MIT License](LICENSE).
 
-- Google Sans Flex and Roboto Flex: SIL Open Font License, see `fonts/`.
+- Stack Sans: SIL Open Font License, see `fonts/OFL-StackSans.txt`.
+- IBM Plex Mono: SIL Open Font License, see `fonts/OFL-IBMPlexMono.txt`.
 - Material Symbols: Apache License 2.0.
 - Simple Icons: CC0 1.0. Brand icons belong to their owners.
