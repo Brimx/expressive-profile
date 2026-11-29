@@ -49,6 +49,8 @@ export interface Config {
     repos: string[];
     /** Repository name from the selected source; rendered first and full-width. */
     featured?: string;
+    /** Optional screenshot shown under the featured project, relative to the profile repository. */
+    featuredImage?: string;
     overrides: Record<string, Override>;
     empty: string;
     fork: string;

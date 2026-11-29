@@ -192,6 +192,10 @@ function image(name: string, alt: string, width?: string) {
   return `<img src="assets/${name}.svg"${width ? ` width="${width}"` : ""} alt="${esc(alt)}">`;
 }
 
+function file(path: string, alt: string, width?: string) {
+  return `<img src="${esc(path)}"${width ? ` width="${width}"` : ""} alt="${esc(alt)}">`;
+}
+
 export function readme(c: Config, d: Data, files: Record<string, string>) {
   const repos = projectList(c, d);
   const parts: string[] = [];
@@ -208,7 +212,12 @@ export function readme(c: Config, d: Data, files: Record<string, string>) {
       const projectLink = (r: (typeof repos)[number], width: string) =>
         `<a href="${esc(r.url)}">${image(`project-${slug(r.name)}`, r.name, width)}</a>`;
       const featured = repos[0] && isFeatured(c, repos[0]);
-      if (featured) parts.push(projectLink(repos[0], "100%"));
+      if (featured) {
+        parts.push(projectLink(repos[0], "100%"));
+        if (c.projects.featuredImage) {
+          parts.push(`<a href="${esc(repos[0].url)}">${file(c.projects.featuredImage, `${repos[0].name} screenshot`, "100%")}</a>`);
+        }
+      }
       const cards = repos.slice(featured ? 1 : 0).map((r) => projectLink(r, "49%"));
       for (let n = 0; n < cards.length; n += 2) parts.push(cards.slice(n, n + 2).join(" "));
     }
