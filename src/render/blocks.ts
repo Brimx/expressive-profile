@@ -59,8 +59,8 @@ function tile({ p, i }: Ctx, name: string, x: number, y: number, size = 32) {
 }
 
 function sectionTitle(ctx: Ctx, label: string, glyph: string) {
-  return tile(ctx, glyph, PAD, 16) +
-    txt(68, 39, label, fitSize(label, 20, W - 68 - PAD, "headline"), ctx.p.onSurface, { face: "headline" });
+  return `<g class="pop">${tile(ctx, glyph, PAD, 16)}</g>` +
+    `<g class="enter" style="animation-delay:.05s">${txt(68, 39, label, fitSize(label, 20, W - 68 - PAD, "headline"), ctx.p.onSurface, { face: "headline" })}</g>`;
 }
 
 export function hero(ctx: Ctx, avatar: string | null) {
@@ -88,17 +88,17 @@ export function hero(ctx: Ctx, avatar: string | null) {
     ? `<defs><clipPath id="avatar"><circle r="52"/></clipPath></defs><image href="${esc(avatar)}" x="-52" y="-52" width="104" height="104" preserveAspectRatio="xMidYMid slice" clip-path="url(#avatar)"/>`
     : txt(0, 9, [...name][0]?.toUpperCase() ?? "", 40, p.onSurface, { face: "notch", anchor: "middle" });
   const copy = [
-    txt(x, 62, c.hero.greeting, fitSize(c.hero.greeting, 16, room, "notch"), p.onSurfaceVariant, { face: "notch" }),
-    txt(x, 124, name, fitSize(name, 64, room, "notch"), p.onSurface, { face: "notch" }),
-    ...subtitle.map((line, n) => txt(x, 156 + n * 22, line, 16, p.onSurfaceVariant)),
-    ...chips,
+    `<g class="enter">${txt(x, 62, c.hero.greeting, fitSize(c.hero.greeting, 16, room, "notch"), p.onSurfaceVariant, { face: "notch" })}</g>`,
+    `<g class="enter" style="animation-delay:.08s">${txt(x, 124, name, fitSize(name, 64, room, "notch"), p.onSurface, { face: "notch" })}</g>`,
+    ...subtitle.map((line, n) => `<g class="enter" style="animation-delay:${(0.16 + n * 0.06).toFixed(2)}s">${txt(x, 156 + n * 22, line, 16, p.onSurfaceVariant)}</g>`),
+    ...chips.map((body, n) => `<g class="pop" style="animation-delay:${(0.32 + n * 0.06).toFixed(2)}s">${body}</g>`),
   ].join("");
   const body = panel(p, W, h) +
     `<defs><clipPath id="hero-frame">${rect(1, 1, W - 2, h - 2, p.panel)}</clipPath></defs>` +
     `<path d="${grid}" fill="none" stroke="${p.outline}" opacity=".25" clip-path="url(#hero-frame)"/>` +
-    disc(p, 124, h / 2, 92, label, p.list, 53) +
-    `<g class="${c.hero.typing ? "reveal" : "enter"}">${copy}</g>` +
-    hanko(p, W - 62, h - 62, 36);
+    `<g class="float">${disc(p, 124, h / 2, 92, label, p.list, 53)}</g>` +
+    `<g class="${c.hero.typing ? "reveal" : ""}">${copy}</g>` +
+    `<g class="stamp" style="animation-delay:.45s">${hanko(p, W - 62, h - 62, 36)}</g>`;
   return svg(W, h, body, `${c.hero.greeting} ${name}`.trim(), c.motion);
 }
 
@@ -113,10 +113,10 @@ export function about(ctx: Ctx) {
       tile(ctx, item.icon, PAD + 8, y + 8, 24) +
       lines.map((line, i) => txt(PAD + 44, y + 26 + i * 20, line, 16, p.onSurface)).join("");
     y += h;
-    return body;
+    return `<g class="enter" style="animation-delay:${(0.04 + n * 0.05).toFixed(2)}s">${body}</g>`;
   });
   const h = y + 20;
-  return svg(W, h, panel(p, W, h) + sectionTitle(ctx, c.about.title, "favorite") + `<g class="enter">${rows.join("")}</g>`, c.about.title, c.motion);
+  return svg(W, h, panel(p, W, h) + sectionTitle(ctx, c.about.title, "favorite") + rows.join(""), c.about.title, c.motion);
 }
 
 export function stack(ctx: Ctx) {
@@ -142,11 +142,11 @@ export function stack(ctx: Ctx) {
       return body;
     });
     y += (chips.length ? 28 : 0) + 12;
-    return rect(PAD, top, INNER, y - top, p.surface, undefined, 0) +
-      (n ? rect(PAD, top, INNER, 1, p.rowBorder, undefined, 0) : "") + title + chips.join("");
+    return `<g class="enter" style="animation-delay:${(0.04 + n * 0.07).toFixed(2)}s">${rect(PAD, top, INNER, y - top, p.surface, undefined, 0) +
+      (n ? rect(PAD, top, INNER, 1, p.rowBorder, undefined, 0) : "") + title + chips.join("")}</g>`;
   });
   const h = y + 20;
-  return svg(W, h, panel(p, W, h) + sectionTitle(ctx, c.stack.title, "code") + `<g class="enter">${rows.join("")}</g>`, c.stack.title, c.motion);
+  return svg(W, h, panel(p, W, h) + sectionTitle(ctx, c.stack.title, "code") + rows.join(""), c.stack.title, c.motion);
 }
 
 function pickIcon(repo: Repo) {
@@ -203,28 +203,28 @@ export function card(ctx: Ctx, repo: Repo, gridHeight: number) {
   if (featured) {
     const cy = h / 2;
     b.push(rect(9, 1, 6, h - 2, p.paper, undefined, 0));
-    b.push(disc(p, 110, cy, 68, icon(i, glyph, -15, -22, 30, p.panel), p.paper));
+    b.push(`<g class="pop" style="animation-delay:.04s">${disc(p, 110, cy, 68, icon(i, glyph, -15, -22, 30, p.panel), p.paper)}</g>`);
   } else {
-    b.push(tile(ctx, glyph, PAD, 20, 34));
+    b.push(`<g class="pop" style="animation-delay:.04s">${tile(ctx, glyph, PAD, 20, 34)}</g>`);
   }
-  b.push(icon(i, "arrow_outward", w - PAD - 18, 24, 18, p.onSurfaceVariant));
+  b.push(`<g class="pop" style="animation-delay:.16s">${icon(i, "arrow_outward", w - PAD - 18, 24, 18, p.onSurfaceVariant)}</g>`);
   const titleSize = featured ? 28 : 20;
   const fork = repo.fork ? ` · ${c.projects.fork}` : "";
   const titleText = `${title}${fork}`;
-  b.push(txt(x, titleY, titleText, fitSize(titleText, titleSize, w - x - PAD - 24, "headline"), p.onSurface, { face: "headline" }));
-  lines.forEach((line, n) => b.push(txt(x, descY + n * 20, line, 14, p.onSurfaceVariant)));
+  b.push(`<g class="enter" style="animation-delay:.12s">${txt(x, titleY, titleText, fitSize(titleText, titleSize, w - x - PAD - 24, "headline"), p.onSurface, { face: "headline" })}</g>`);
+  lines.forEach((line, n) => b.push(`<g class="enter" style="animation-delay:${(0.2 + n * 0.04).toFixed(2)}s">${txt(x, descY + n * 20, line, 14, p.onSurfaceVariant)}</g>`));
   const starText = String(repo.stars);
   const starWidth = textWidth(starText, 14, "mono");
   const footerY = h - 45;
   const tagWidth = (w - x - PAD - starWidth - 32 - (tags.length - 1) * GAP) / Math.max(1, tags.length);
   let tagX = x;
-  for (const tag of tags) {
+  tags.forEach((tag, n) => {
     const [body, tw] = chip(i, p, tagX, footerY, tag, { face: "mono", maxWidth: tagWidth });
-    b.push(body);
+    b.push(`<g class="pop" style="animation-delay:${(0.3 + n * 0.05).toFixed(2)}s">${body}</g>`);
     tagX += tw + GAP;
-  }
-  b.push(icon(i, "star", w - PAD - starWidth - 21, footerY + 6, 16, p.onSurfaceVariant));
-  b.push(txt(w - PAD, footerY + 19, starText, 14, p.onSurface, { face: "mono", anchor: "end" }));
+  });
+  b.push(`<g class="fade" style="animation-delay:.36s">${icon(i, "star", w - PAD - starWidth - 21, footerY + 6, 16, p.onSurfaceVariant)}` +
+    `${txt(w - PAD, footerY + 19, starText, 14, p.onSurface, { face: "mono", anchor: "end" })}</g>`);
   return svg(w, h, b.join(""), title, c.motion);
 }
 
@@ -245,10 +245,12 @@ export function stats(ctx: Ctx) {
     const x = PAD + (n % 2) * (tileWidth + GAP);
     const y = 60 + Math.floor(n / 2) * (tileHeight + GAP);
     const num = String(value);
-    b.push(rect(x, y, tileWidth, tileHeight, p.surface, p.rowBorder));
-    b.push(tile(ctx, glyph, x + 12, y + 12));
-    b.push(txt(x + 56, y + 37, num, fitSize(num, 28, tileWidth - 68, "mono"), p.onSurface, { face: "mono" }));
-    cardText[n].forEach((line, i) => b.push(txt(x + 12, y + 65 + i * 16, line, 14, p.onSurfaceVariant)));
+    b.push(`<g class="pop" style="animation-delay:${(0.04 + n * 0.06).toFixed(2)}s">` +
+      rect(x, y, tileWidth, tileHeight, p.surface, p.rowBorder) +
+      tile(ctx, glyph, x + 12, y + 12) +
+      txt(x + 56, y + 37, num, fitSize(num, 28, tileWidth - 68, "mono"), p.onSurface, { face: "mono" }) +
+      cardText[n].map((line, i) => txt(x + 12, y + 65 + i * 16, line, 14, p.onSurfaceVariant)).join("") +
+      `</g>`);
   });
   const rx = 424;
   const calendarWidth = W - PAD - rx;
@@ -257,30 +259,31 @@ export function stats(ctx: Ctx) {
   const calendarTitle = wrap(s.calendar, 14, calendarWidth, "headline");
   const titleHeight = calendarTitle.length * 18;
   const cellY = 91 + titleHeight;
-  calendarTitle.forEach((line, n) => b.push(txt(rx, 72 + n * 18, line, 14, p.onSurfaceVariant, { face: "headline" })));
+  calendarTitle.forEach((line, n) => b.push(`<g class="enter" style="animation-delay:${(0.06 + n * 0.04).toFixed(2)}s">${txt(rx, 72 + n * 18, line, 14, p.onSurfaceVariant, { face: "headline" })}</g>`));
   [...s.weekdays].slice(0, 7).forEach((letter, n) => {
-    b.push(txt(rx + n * (cellWidth + GAP) + cellWidth / 2, cellY - 9, letter, 12, p.onSurfaceVariant, { face: "mono", anchor: "middle" }));
+    b.push(`<g class="fade" style="animation-delay:${(0.12 + n * 0.015).toFixed(3)}s">${txt(rx + n * (cellWidth + GAP) + cellWidth / 2, cellY - 9, letter, 12, p.onSurfaceVariant, { face: "mono", anchor: "middle" })}</g>`);
   });
   const levels = [p.list, mix(p.list, p.primary, 0.22), mix(p.list, p.primary, 0.46), mix(p.list, p.primary, 0.82), p.primary];
   const peak = Math.max(1, ...d.days.flat().map((day) => day?.c ?? 0));
   d.days.forEach((week, row) => week.slice(0, 7).forEach((day, column) => {
     const x = rx + column * (cellWidth + GAP);
     const y = cellY + row * (cellHeight + GAP);
+    const delay = (0.2 + (row * 7 + column) * 0.015).toFixed(3);
     if (!day) {
-      b.push(rect(x, y, cellWidth, cellHeight, p.inset, p.rowBorder));
+      b.push(`<g class="pop" style="animation-delay:${delay}s">${rect(x, y, cellWidth, cellHeight, p.inset, p.rowBorder)}</g>`);
       return;
     }
     const lvl = day.c === 0 ? 0 : Math.ceil((4 * day.c) / peak);
     const fg = lvl >= 3 ? p.onPrimary : p.onSurface;
-    b.push(rect(x, y, cellWidth, cellHeight, levels[lvl], day.today ? p.onSurface : undefined));
-    b.push(txt(x + cellWidth / 2, y + 25, String(day.day), 14, fg, { face: "mono", anchor: "middle" }));
+    b.push(`<g class="pop" style="animation-delay:${delay}s">${rect(x, y, cellWidth, cellHeight, levels[lvl], day.today ? p.onSurface : undefined)}` +
+      `${txt(x + cellWidth / 2, y + 25, String(day.day), 14, fg, { face: "mono", anchor: "middle" })}</g>`);
   }));
 
   let y = Math.max(60 + 2 * tileHeight + GAP, cellY + d.days.length * (cellHeight + GAP) - GAP) + 24;
   const languages = s.showLanguages ? d.languages.filter(([, bytes]) => bytes > 0) : [];
   if (languages.length) {
     const title = wrap(s.languages, 14, INNER, "headline");
-    title.forEach((line, n) => b.push(txt(PAD, y + 10 + n * 18, line, 14, p.onSurfaceVariant, { face: "headline" })));
+    title.forEach((line, n) => b.push(`<g class="enter" style="animation-delay:${(0.08 + n * 0.04).toFixed(2)}s">${txt(PAD, y + 10 + n * 18, line, 14, p.onSurfaceVariant, { face: "headline" })}</g>`));
     y += title.length * 18;
     const total = languages.reduce((sum, [, bytes]) => sum + bytes, 0);
     const available = INNER - (languages.length - 1) * 3;
@@ -288,10 +291,12 @@ export function stats(ctx: Ctx) {
     const scale = available / widths.reduce((sum, width) => sum + width, 0);
     const colors = [p.paper, p.onSurfaceVariant, p.outline, p.accentHalo, p.rowBorder, p.hanko, p.onSurface];
     let barX = PAD;
+    const bar: string[] = [];
     widths.forEach((width, n) => {
-      b.push(rect(barX, y, width * scale, 6, colors[n % colors.length], undefined, 3));
+      bar.push(rect(barX, y, width * scale, 6, colors[n % colors.length], undefined, 3));
       barX += width * scale + 3;
     });
+    b.push(`<g class="grow" style="animation-delay:.42s">${bar.join("")}</g>`);
     y += 25;
     let x = PAD;
     languages.forEach(([name, bytes], n) => {
@@ -302,13 +307,13 @@ export function stats(ctx: Ctx) {
         x = PAD;
         y += 20;
       }
-      b.push(rect(x, y - 8, 7, 7, colors[n % colors.length]));
-      b.push(txt(x + 13, y, label, size, p.onSurfaceVariant, { face: "mono" }));
+      b.push(`<g class="fade" style="animation-delay:${(0.5 + n * 0.03).toFixed(2)}s">${rect(x, y - 8, 7, 7, colors[n % colors.length])}` +
+        `${txt(x + 13, y, label, size, p.onSurfaceVariant, { face: "mono" })}</g>`);
       x += width + 16;
     });
     y += 16;
   }
-  return svg(W, y, panel(p, W, y) + sectionTitle(ctx, s.title, "monitoring") + `<g class="enter">${b.join("")}</g>`, s.title, c.motion);
+  return svg(W, y, panel(p, W, y) + sectionTitle(ctx, s.title, "monitoring") + b.join(""), s.title, c.motion);
 }
 
 export function streak(ctx: Ctx) {
@@ -327,13 +332,14 @@ export function streak(ctx: Ctx) {
     const background = n
       ? rect(x, y, w, tileHeight, p.surface, p.outline)
       : rect(x + 3, y + 3, w, tileHeight, p.paperShadow) + rect(x, y, w, tileHeight, p.paper);
-    return background + (n ? tile(ctx, "trophy", x + 16, y + 18, 40) : hanko(p, x + 16, y + 18, 40)) +
+    const mark = n ? tile(ctx, "trophy", x + 16, y + 18, 40) : `<g class="stamp" style="animation-delay:.22s">${hanko(p, x + 16, y + 18, 40)}</g>`;
+    return `<g class="enter" style="animation-delay:${(0.04 + n * 0.08).toFixed(2)}s">` + background + mark +
       txt(x + 72, y + 49, number, size, fg, { face: "mono" }) +
       txt(unitX, y + 48, s.days, fitSize(s.days, 14, x + w - 16 - unitX), fg) +
-      labels[n].map((line, i) => txt(x + 72, y + 70 + 18 * i, line, 14, n ? p.onSurfaceVariant : fg)).join("");
+      labels[n].map((line, i) => txt(x + 72, y + 70 + 18 * i, line, 14, n ? p.onSurfaceVariant : fg)).join("") + `</g>`;
   });
   const h = 60 + tileHeight + 24;
-  const body = panel(p, W, h) + sectionTitle(ctx, s.title, "local_fire_department") + `<g class="enter">${tiles.join("")}</g>`;
+  const body = panel(p, W, h) + sectionTitle(ctx, s.title, "local_fire_department") + tiles.join("");
   return svg(W, h, body, s.title, c.motion);
 }
 
@@ -381,7 +387,8 @@ function row({ c, p }: Ctx, prefix: string, pieces: Piece[], card: boolean) {
   const files: Record<string, string> = {};
   const inner = pieces.reduce((width, piece) => width + piece.w + GAP, 0);
   if (!pieces.length || !card || inner > INNER) {
-    pieces.forEach(({ w, h, body, title }, n) => (files[`${prefix}-${n + 1}`] = svg(w, h, body, title, c.motion)));
+    pieces.forEach(({ w, h, body, title }, n) => (files[`${prefix}-${n + 1}`] = svg(w, h,
+      `<g class="pop" style="animation-delay:${(n * 0.06).toFixed(2)}s">${body}</g>`, title, c.motion)));
     return files;
   }
   const h = 56;
@@ -390,7 +397,7 @@ function row({ c, p }: Ctx, prefix: string, pieces: Piece[], card: boolean) {
   files[`${prefix}-r`] = svg(cap, h, rect(-3, 0, cap + 3, h, p.panel), "", false);
   pieces.forEach(({ w, body, title }, n) => {
     files[`${prefix}-${n + 1}`] = svg(w + GAP, h, rect(0, 0, w + GAP, h, p.panel, undefined, 0) +
-      `<g transform="translate(${GAP / 2} 8)">${body}</g>`, title, c.motion);
+      `<g transform="translate(${GAP / 2} 8)"><g class="pop" style="animation-delay:${(n * 0.06).toFixed(2)}s">${body}</g></g>`, title, c.motion);
   });
   return files;
 }
@@ -403,12 +410,12 @@ export function buttons(ctx: Ctx) {
   return row(ctx, "button", ctx.c.buttons.items.map((b) => buttonPiece(ctx, b)), !!ctx.c.buttons.card);
 }
 
-export function wave({ p }: Ctx) {
-  return svg(W, 24, seigaiha(W, 24, p), "Divider", false);
+export function wave({ c, p }: Ctx) {
+  return svg(W, 24, seigaiha(W, 24, p), "Divider", c.motion);
 }
 
 export function credit({ p, i }: Ctx) {
   const label = "Made with Expressive Profile";
   const [body, w] = chip(i, p, 0, 0, label, { bg: p.panel, fg: p.onSurfaceVariant });
-  return svg(w, 28, body, label, false);
+  return svg(w, 28, `<g class="fade" style="animation-delay:.2s">${body}</g>`, label, false);
 }

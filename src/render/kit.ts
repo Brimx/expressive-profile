@@ -116,9 +116,11 @@ export function seigaiha(w: number, h: number, p: Palette) {
   for (const [x, y] of [[0, 16], [32, 16], [16, 32]]) {
     for (const r of [4, 8, 12, 16]) arcs.push(`M${x - r} ${y}a${r} ${r} 0 0 1 ${2 * r} 0`);
   }
-  return `<defs><pattern id="seigaiha" width="32" height="32" patternUnits="userSpaceOnUse">` +
+  return `<defs><clipPath id="seigaiha-frame"><rect width="${w}" height="${h}"/></clipPath>` +
+    `<pattern id="seigaiha" width="32" height="32" patternUnits="userSpaceOnUse">` +
     `<path d="${arcs.join(" ")}" fill="none" stroke="${p.outline}"/></pattern></defs>` +
-    rect(0, 0, w, h, p.panel) + `<rect width="${w}" height="${h}" rx="3" fill="url(#seigaiha)" opacity=".55"/>`;
+    rect(0, 0, w, h, p.panel) +
+    `<g clip-path="url(#seigaiha-frame)"><rect class="drift" x="-32" width="${w + 64}" height="${h}" fill="url(#seigaiha)" opacity=".55"/></g>`;
 }
 
 export function icon(icons: Icons, name: string, x: number, y: number, size: number, fill: string) {
@@ -143,11 +145,23 @@ export function txt(
 const motionCSS = `
 .reveal{animation:reveal 400ms ease-in-out both}
 .enter{animation:enter 200ms ease-in-out both}
+.pop{transform-box:fill-box;transform-origin:center;animation:pop 320ms cubic-bezier(.2,.9,.3,1.2) both}
+.stamp{transform-box:fill-box;transform-origin:center;animation:stamp 300ms cubic-bezier(.2,.9,.3,1.2) both}
+.float{animation:float 6s ease-in-out infinite}
+.drift{animation:drift 14s linear infinite}
+.grow{transform-box:fill-box;transform-origin:left center;animation:grow 500ms ease-out both}
+.fade{animation:fade 400ms ease-in-out both}
 .spin{transform-box:fill-box;transform-origin:center;animation:spin 1800ms linear infinite}
 @keyframes reveal{from{opacity:.7}}
-@keyframes enter{from{transform:translateY(4px)}}
+@keyframes enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+@keyframes stamp{from{opacity:0;transform:scale(1.35)}to{opacity:1;transform:scale(1)}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes drift{to{transform:translateX(-32px)}}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.reveal,.enter,.spin{animation:none}}`;
+@media (prefers-reduced-motion:reduce){.reveal,.enter,.pop,.stamp,.float,.drift,.grow,.fade,.spin{animation:none}}`;
 
 export function svg(w: number, h: number, body: string, title: string, motion = true) {
   const fonts = (Object.keys(families) as Face[]).filter((face) => body.includes(`class="font-${face}"`)).map((face) => {

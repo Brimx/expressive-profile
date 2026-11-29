@@ -56,7 +56,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: Brimx/expressive-profile@sala-v1
+      - uses: Brimx/expressive-profile@sala-v2
         with:
           token: ${{ secrets.PROFILE_TOKEN || github.token }}
 ```
